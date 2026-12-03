@@ -60,8 +60,9 @@ class PluginIndexClient @Inject constructor(
 ) {
     private val http = client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        // 不设 callTimeout 总超时：插件包可达 6MB 以上，国内慢网下持续有数据流就不该被一刀切中断；
+        // 停滞由 readTimeout 判定。与 ApkDownloader 的超时约定保持一致。
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
         .build()
 
@@ -238,6 +239,7 @@ class PluginIndexClient @Inject constructor(
             maxBytes,
             noCache = true,
             expectedSize = asset.size.takeIf { it > 0 },
+            expectZip = true,
             onProgress = onProgress
         )
         val file = File(context.cacheDir, "plugin-${sha256(bytes).take(16)}.zip")
@@ -299,8 +301,9 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
+        expectZip: Boolean = false,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
-    ): ByteArray = getBytes(listOf(url), maxBytes, noCache, expectedSize, onProgress)
+    ): ByteArray = getBytes(listOf(url), maxBytes, noCache, expectedSize, expectZip, onProgress)
 
     /**
      * 按顺序尝试 [urls]（首个常为镜像地址，其后为备用节点与直连），第一个成功的返回；
@@ -312,13 +315,14 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
+        expectZip: Boolean = false,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray {
         require(urls.isNotEmpty())
         var lastError: IOException? = null
         for (url in urls) {
             try {
-                return getBytesSingle(url, maxBytes, noCache, expectedSize, onProgress)
+                return getBytesSingle(url, maxBytes, noCache, expectedSize, expectZip, onProgress)
             } catch (e: IOException) {
                 lastError = e
             }
@@ -331,6 +335,7 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
+        expectZip: Boolean = false,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray {
         val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
@@ -339,6 +344,8 @@ class PluginIndexClient @Inject constructor(
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}: $url")
             val body = response.body ?: throw IOException("空响应: $url")
             val declared = body.contentLength()
+            // declared == -1 表示长度未知（chunked，或 gzip 被 OkHttp 透明解压后长度不可知），
+            // 此时不能拿长度与下载字节比对，仅靠魔数（包下载场景）与上层解析兜底。
             if (declared > maxBytes) throw PluginIndexException("响应超过大小限制: $url")
             if (expectedSize != null && declared > 0 && declared != expectedSize) {
                 throw IOException("响应大小 $declared 与声明 $expectedSize 不一致")
@@ -367,13 +374,30 @@ class PluginIndexClient @Inject constructor(
                     notifyProgress(downloaded)
                 }
             }
-            if (expectedSize != null && downloaded != expectedSize) {
-                throw IOException("响应大小 $downloaded 与声明 $expectedSize 不一致")
+            // 完整性校验：慢网下代理/连接可能在传完前提前关闭，流以 -1 收尾却只拿到半截数据。
+            // 不拦下来的话，残缺字节会被当成成功包写盘，再被解压层误报「不是有效 ZIP」。
+            // 取得到可信长度就必须与之一致；不一致视为该地址失败，换下一个镜像重试。
+            val expectedLength = expectedSize ?: if (declared > 0) declared else null
+            if (expectedLength != null && downloaded != expectedLength) {
+                throw IOException("响应大小 $downloaded 与声明 $expectedLength 不一致: $url")
+            }
+            val bytes = output.toByteArray()
+            if (expectZip && !isZipMagic(bytes)) {
+                throw IOException("响应不是有效的 ZIP 压缩包: $url")
             }
             // 下载完成强制到 100%（分母未知时也保证 UI 走满）。
             onProgress(downloaded, downloaded)
-            return output.toByteArray()
+            return bytes
         }
+    }
+
+    /** 识别普通归档 / 空归档(EOCD) / 分卷压缩三种 ZIP 头魔数（`PK\x03\x04`、`PK\x05\x06`、`PK\x07\x08`）。 */
+    private fun isZipMagic(bytes: ByteArray): Boolean {
+        if (bytes.size < 4) return false
+        if (bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) return false
+        return (bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()) ||
+            (bytes[2] == 0x05.toByte() && bytes[3] == 0x06.toByte()) ||
+            (bytes[2] == 0x07.toByte() && bytes[3] == 0x08.toByte())
     }
 
     private fun cacheFile(source: PluginIndexSource): File = File(File(cacheRoot, source.id), "index.json")
