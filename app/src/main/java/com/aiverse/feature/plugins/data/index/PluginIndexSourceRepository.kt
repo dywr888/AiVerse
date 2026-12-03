@@ -21,6 +21,21 @@ private val Context.pluginIndexDataStore by preferencesDataStore(
     corruptionHandler = preferencesCorruptionHandler
 )
 
+/** 索引来源增删的失败原因；用户可见文案由界面层映射，仓库不持有文案。 */
+enum class PluginSourceError {
+    /** 地址不是合法的 http/https index.json 地址。 */
+    INVALID_URL,
+
+    /** 规范化后与已有来源（含官方索引）重复。 */
+    DUPLICATE,
+
+    /** 官方索引由宿主常量提供，固定在最前且不可删除。 */
+    OFFICIAL_IMMUTABLE
+}
+
+/** 把 [PluginSourceError] 透传出 [Result] 的失败异常（[Result] 只能带 Throwable）。 */
+class PluginSourceException(val error: PluginSourceError) : IllegalArgumentException(error.name)
+
 /** 一个索引来源。身份由规范化地址派生，改显示名称不会改变来源身份。 */
 data class PluginIndexSource(
     val id: String,
@@ -81,29 +96,38 @@ class PluginIndexSourceRepository @Inject constructor(
         }
     }
 
-    /** 自定义来源地址，顺序即展示顺序；官方来源不在其中。 */
-    val customIndexUrls: Flow<List<String>> = sources.map { list ->
-        list.filterNot { it.official }.map { it.indexUrl }
+    /**
+     * 追加一个自定义来源到列表尾部。
+     *
+     * 地址非法给 [PluginSourceError.INVALID_URL]，与已有来源（含官方索引）重复给
+     * [PluginSourceError.DUPLICATE]；失败时不写盘。
+     */
+    suspend fun addSource(rawUrl: String): Result<Unit> {
+        val url = runCatching { normalizeIndexUrl(rawUrl) }.getOrNull()
+            ?: return Result.failure(PluginSourceException(PluginSourceError.INVALID_URL))
+        val custom = sources.first().filterNot { it.official }
+        if (url == PluginIndexDefaults.OFFICIAL_URL || custom.any { it.indexUrl == url }) {
+            return Result.failure(PluginSourceException(PluginSourceError.DUPLICATE))
+        }
+        return persistCustomSources(custom + newSource(url))
     }
 
-    /** 用输入行整体替换自定义来源；空行、无效地址与重复地址会被忽略，其余保持输入顺序。 */
-    suspend fun setCustomSources(lines: List<String>): Result<Unit> = runCatching {
-        val existing = sources.first().filterNot { it.official }.associateBy { it.indexUrl }
-        val next = linkedMapOf<String, PluginIndexSource>()
-        lines.forEach { raw ->
-            val url = runCatching { normalizeIndexUrl(raw) }.getOrNull() ?: return@forEach
-            if (url in next) return@forEach
-            next[url] = existing[url] ?: PluginIndexSource(
-                id = sourceId(url),
-                name = defaultName(url),
-                indexUrl = url,
-                official = false
-            )
+    /**
+     * 按规范化地址删除一个自定义来源。
+     *
+     * 官方索引（含被改写成官方地址的条目）拒绝删除并给 [PluginSourceError.OFFICIAL_IMMUTABLE]；
+     * 目标已不存在时视为已删除（幂等成功），避免并发点击报错。
+     */
+    suspend fun removeSource(indexUrl: String): Result<Unit> {
+        val url = runCatching { normalizeIndexUrl(indexUrl) }.getOrNull()
+            ?: return Result.failure(PluginSourceException(PluginSourceError.INVALID_URL))
+        val current = sources.first()
+        val target = current.firstOrNull { it.indexUrl == url }
+            ?: return Result.success(Unit)
+        if (target.official || target.id == PluginIndexDefaults.OFFICIAL_ID || url == PluginIndexDefaults.OFFICIAL_URL) {
+            return Result.failure(PluginSourceException(PluginSourceError.OFFICIAL_IMMUTABLE))
         }
-        updateStored { stored ->
-            val officialEntries = stored.sources.filter { it.id == PluginIndexDefaults.OFFICIAL_ID }
-            stored.copy(sources = officialEntries + next.values.map { it.toStored() })
-        }
+        return persistCustomSources(current.filterNot { it.official || it.indexUrl == url })
     }
 
     /** 记录最近一次成功拉取时间，仅用于离线展示。 */
@@ -127,6 +151,27 @@ class PluginIndexSourceRepository @Inject constructor(
             }
         }
     }
+
+    /**
+     * 自定义来源列表的唯一写盘出口：官方条目原样保留在最前，其余按给定顺序写回。
+     *
+     * 按规范化地址复用已有条目，保证 [PluginIndexSource.lastFetchedAt] 不因增删其它来源而丢失。
+     */
+    private suspend fun persistCustomSources(custom: List<PluginIndexSource>): Result<Unit> = runCatching {
+        val existing = sources.first().filterNot { it.official }.associateBy { it.indexUrl }
+        val next = custom.map { source -> existing[source.indexUrl] ?: source }
+        updateStored { stored ->
+            val officialEntries = stored.sources.filter { it.id == PluginIndexDefaults.OFFICIAL_ID }
+            stored.copy(sources = officialEntries + next.map { it.toStored() })
+        }
+    }
+
+    private fun newSource(indexUrl: String) = PluginIndexSource(
+        id = sourceId(indexUrl),
+        name = defaultName(indexUrl),
+        indexUrl = indexUrl,
+        official = false
+    )
 
     private suspend fun updateStored(block: (StoredSources) -> StoredSources) {
         context.pluginIndexDataStore.edit { preferences ->

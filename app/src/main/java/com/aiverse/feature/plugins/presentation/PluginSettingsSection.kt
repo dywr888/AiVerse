@@ -106,7 +106,8 @@ internal fun PluginSettingsSection(
     val overlayGranted by viewModel.overlayGrantedPluginIds.collectAsStateWithLifecycle()
     val backupGranted by viewModel.backupGrantedPluginIds.collectAsStateWithLifecycle()
     val dependencyStates by viewModel.dependencyStates.collectAsStateWithLifecycle()
-    val indexSourceText by viewModel.indexSourceText.collectAsStateWithLifecycle()
+    val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
+    val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
     val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
 
     val languageTag = currentLanguageTag()
@@ -409,9 +410,12 @@ internal fun PluginSettingsSection(
         PluginSettingsSheet(
             devMode = devMode,
             devRootPath = viewModel.devRootPath,
-            indexSourceText = indexSourceText,
+            sources = indexSources,
+            sourceError = sourceError,
             downloadMirror = downloadMirror,
-            onSetIndexSourceText = viewModel::setIndexSourceText,
+            onAddSource = viewModel::addIndexSource,
+            onRemoveSource = viewModel::removeIndexSource,
+            onClearSourceError = viewModel::clearSourceError,
             onSetDownloadMirror = viewModel::setDownloadMirror,
             onSetDevMode = viewModel::setDevMode,
             onDismiss = {
