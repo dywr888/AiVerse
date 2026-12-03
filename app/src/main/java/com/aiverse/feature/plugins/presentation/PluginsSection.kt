@@ -1595,7 +1595,7 @@ private fun PluginIndexSettingsSection(
                 value = downloadMirror,
                 onValueChange = onSetDownloadMirror,
                 label = stringResource(R.string.plugins_store_mirror_label),
-                placeholder = "https://gh-proxy.com/",
+                placeholder = stringResource(R.string.plugins_store_mirror_placeholder),
                 supportingText = {
                     Text(
                         stringResource(

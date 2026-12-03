@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -596,11 +597,24 @@ internal fun PluginStoreDetailSection(
                 .padding(top = Spacing.lg)
         ) {
             if (installing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(t.scale(18)),
-                    strokeWidth = t.scale(2),
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .width(t.scale(96))
+                        .height(t.scale(18))
+                ) {
+                    LinearProgressIndicator(
+                        progress = { state.installProgress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
+                        trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_percent_value, state.installProgress),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
                 Spacer(modifier = Modifier.width(Spacing.sm))
             }
             Text(
@@ -749,8 +763,8 @@ private fun StoreErrorState(
 private fun storeErrorMessage(error: PluginStoreError): String = when (error.code) {
     PluginStoreErrorCode.NETWORK -> stringResource(R.string.plugins_store_error_network)
     PluginStoreErrorCode.INVALID_INDEX -> stringResource(R.string.plugins_store_error_invalid)
-    PluginStoreErrorCode.NO_COMPATIBLE_RELEASE -> stringResource(R.string.plugins_store_error_no_release)
-    PluginStoreErrorCode.DOWNLOAD_FAILED -> stringResource(R.string.plugins_store_error_download)
+    PluginStoreErrorCode.NO_COMPATIBLE_RELEASE -> stringResource(R.string.plugins_store_error_poor_network)
+    PluginStoreErrorCode.DOWNLOAD_FAILED -> stringResource(R.string.plugins_store_error_poor_network)
     PluginStoreErrorCode.PREVIEW_FAILED -> error.pluginError?.let { pluginErrorMessage(it) }
         ?: stringResource(R.string.plugins_store_error_preview)
 }

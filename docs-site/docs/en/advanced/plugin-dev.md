@@ -1191,7 +1191,7 @@ The "official" mark is decided by whether `author` is on the official allowlist,
 
 ### Download and install
 
-If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads go through the mirror `https://gh.aivapp.cn/`; archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
+If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads are accelerated through the mirror prefix configured in the plugin store: the CDN node by default, falling back to a backup mirror then direct access; leave the mirror blank to connect directly. Archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
 
 ### Uploading to the store
 
@@ -1272,7 +1272,7 @@ The sample sources above live in `plugins/samples/` of the AiVerse repository, w
 
 | Content | Location |
 | --- | --- |
-| Store index (JSON with each plugin's `id` / `version` / `package_url`) | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json` (prefix `https://gh.aivapp.cn/` for mainland China) |
+| Store index (JSON with each plugin's `id` / `version` / `package_url`) | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json` (a CDN prefix can be configured in the plugin store mirror setting for mainland China) |
 | Packaged plugin zips | the repository's `packages/` directory, e.g. `aiverse.dev-tools_1.1.1.zip` |
 | Plugin icons | the repository's `icons/` directory |
 
@@ -1280,11 +1280,11 @@ A package is exactly what gets installed on the phone (`plugin.json` at the root
 
 ```bash
 # 1. Fetch the index and pick the plugin closest to what you want
-curl -L https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
+curl -L https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
 
 # 2. Download and unzip into the dev directory (dev-tools here); the folder name is up to you
 mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin
-curl -L -o pkg.zip https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
+curl -L -o pkg.zip https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
 unzip -o pkg.zip && rm pkg.zip
 
 # 3. Change id / name / version in plugin.json (the id must differ from the original), then edit main.js and pages as needed

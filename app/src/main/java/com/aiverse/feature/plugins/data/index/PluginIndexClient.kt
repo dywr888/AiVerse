@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.data.index
 
 import android.content.Context
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.domain.SemVer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -10,6 +11,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.decodeFromString
@@ -46,14 +48,15 @@ class NoMatchingReleaseException(message: String) : IOException(message)
  * 网络客户端复用 `AgentModule` 提供的共享 [OkHttpClient]（覆盖对话、SSE 等），
  * 此处再克隆一份独立超时与关闭缓存，避免互相影响。
  *
- * 注意：AiCode 原版在此注入「下载镜像源设置」，但镜像设置位于 `feature/settings`，
- * 违反「跨 feature 只能依赖 core/」的依赖铁律；本移植版默认直连（与原版镜像为空时的默认行为一致）。
- * 若后续需要镜像加速，应先把镜像读取能力下沉到 `core/`，再在此接入。
+ * 包下载与仓库查询的镜像前缀从 [PluginStoreSettingsRepository] 读取（与插件商店设置一致）：
+ * 默认走 CDN，失败依次回退备用节点与直连；镜像留空时直连。
+ * 索引本身是几 KB 的 raw 文件，直连即可，不套镜像。
  */
 @Singleton
 class PluginIndexClient @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    client: OkHttpClient
+    client: OkHttpClient,
+    private val storeSettingsRepository: PluginStoreSettingsRepository
 ) {
     private val http = client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
@@ -99,6 +102,19 @@ class PluginIndexClient @Inject constructor(
     }
 
     /**
+     * 读取设置里的镜像前缀，生成「用户镜像 → 备用节点 → 直连」的候选地址列表。
+     * 镜像留空（[PluginStoreSettingsRepository.mirrorPrefix] 返回 null）时只返回直连地址。
+     */
+    private suspend fun mirrorCandidates(url: String): List<String> {
+        val mirror = storeSettingsRepository.downloadMirror.first()
+        val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: return listOf(url)
+        val altPrefix = PluginStoreSettingsRepository.mirrorPrefix(
+            PluginStoreSettingsRepository.ALT_DOWNLOAD_MIRROR
+        )!!
+        return listOf("$prefix/$url", "$altPrefix/$url", url)
+    }
+
+    /**
      * 解析插件对应的插件包，按三层依次尝试，前一层命中就不再往下走：
      *
      * 1. **直链**（`package_url`）：商店直接把包托管在 raw 地址，跳过所有仓库查询。
@@ -140,7 +156,7 @@ class PluginIndexClient @Inject constructor(
      * 下载地址用 asset 自带的 `browser_download_url`，**不能自己拼**：AiCode 的 tag 含斜杠
      * （`plugin/vue-language/1.0.0`），实际 URL 是多段路径，`rawUrl()` 那种单段拼接会拼错。
      */
-    private fun resolveFromReleases(
+    private suspend fun resolveFromReleases(
         plugin: PluginIndexPlugin,
         owner: String,
         repo: String,
@@ -148,10 +164,7 @@ class PluginIndexClient @Inject constructor(
     ): PluginReleaseAsset? {
         val releases = runCatching {
             apiGet<List<GitHubRelease>>(
-                listOf(
-                    mirrorUrl("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"),
-                    "$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"
-                )
+                mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
             )
         }.getOrNull() ?: return null
         // 草稿 release 的 asset 对外不可下载，预先排除。
@@ -181,17 +194,14 @@ class PluginIndexClient @Inject constructor(
     }
 
     /** 从仓库 main 分支的 `packages/` 目录找插件包（AiVerse 自有约定）。 */
-    private fun resolveFromPackages(
+    private suspend fun resolveFromPackages(
         plugin: PluginIndexPlugin,
         owner: String,
         repo: String,
         expectedName: String?
     ): PluginReleaseAsset {
         val listing = apiGet<List<GitHubContent>>(
-            listOf(
-                mirrorUrl("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH"),
-                "$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH"
-            )
+            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
         )
         val candidates = listing.filter { it.type == "file" && it.name.endsWith(".zip") }
         val matched = when {
@@ -213,17 +223,22 @@ class PluginIndexClient @Inject constructor(
         )
     }
 
-    suspend fun download(asset: PluginReleaseAsset): DownloadedPluginPackage = withContext(Dispatchers.IO) {
+    /** [onProgress] 默认 no-op，保证 share / updateAll 等既有调用点零改动。 */
+    suspend fun download(
+        asset: PluginReleaseAsset,
+        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+    ): DownloadedPluginPackage = withContext(Dispatchers.IO) {
         if (asset.size > MAX_ARCHIVE_BYTES) {
             throw PluginIndexException("资产超过上限: ${asset.size}")
         }
         // 直链包（package_url）不带大小，size=0 时按上限约束；常规包按声明大小精确校验。
         val maxBytes = if (asset.size > 0) asset.size else MAX_ARCHIVE_BYTES
         val bytes = getBytes(
-            listOf(mirrorUrl(asset.url), asset.url),
+            mirrorCandidates(asset.url),
             maxBytes,
             noCache = true,
-            expectedSize = asset.size.takeIf { it > 0 }
+            expectedSize = asset.size.takeIf { it > 0 },
+            onProgress = onProgress
         )
         val file = File(context.cacheDir, "plugin-${sha256(bytes).take(16)}.zip")
         file.writeBytes(bytes)
@@ -283,11 +298,12 @@ class PluginIndexClient @Inject constructor(
         url: String,
         maxBytes: Long,
         noCache: Boolean,
-        expectedSize: Long? = null
-    ): ByteArray = getBytes(listOf(url), maxBytes, noCache, expectedSize)
+        expectedSize: Long? = null,
+        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+    ): ByteArray = getBytes(listOf(url), maxBytes, noCache, expectedSize, onProgress)
 
     /**
-     * 按顺序尝试 [urls]（首个常为镜像地址，其后为直连 GitHub），第一个成功的返回；
+     * 按顺序尝试 [urls]（首个常为镜像地址，其后为备用节点与直连），第一个成功的返回；
      * 全部失败则抛最后一个地址的异常。镜像返回 HTML 错误页或非 2xx 时状态码不为成功，
      * 自然落到下一个地址，与 [ApkDownloader] 的多地址回退约定一致。
      */
@@ -295,13 +311,14 @@ class PluginIndexClient @Inject constructor(
         urls: List<String>,
         maxBytes: Long,
         noCache: Boolean,
-        expectedSize: Long? = null
+        expectedSize: Long? = null,
+        onProgress: (downloaded: Long, total: Long) -> Unit = {}
     ): ByteArray {
         require(urls.isNotEmpty())
         var lastError: IOException? = null
         for (url in urls) {
             try {
-                return getBytesSingle(url, maxBytes, noCache, expectedSize)
+                return getBytesSingle(url, maxBytes, noCache, expectedSize, onProgress)
             } catch (e: IOException) {
                 lastError = e
             }
@@ -313,7 +330,8 @@ class PluginIndexClient @Inject constructor(
         url: String,
         maxBytes: Long,
         noCache: Boolean,
-        expectedSize: Long? = null
+        expectedSize: Long? = null,
+        onProgress: (downloaded: Long, total: Long) -> Unit = {}
     ): ByteArray {
         val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
         if (noCache) builder.cacheControl(CacheControl.Builder().noCache().build())
@@ -325,20 +343,35 @@ class PluginIndexClient @Inject constructor(
             if (expectedSize != null && declared > 0 && declared != expectedSize) {
                 throw IOException("响应大小 $declared 与声明 $expectedSize 不一致")
             }
+            // 分母未知（declared<=0 且无 expectedSize）时为 0，节流回调统一上报 (0, 0) 让 UI 显示 0%。
+            val total = if (declared > 0) declared else expectedSize ?: 0L
+            fun notifyProgress(bytes: Long) {
+                if (total > 0) onProgress(bytes, total) else onProgress(0, 0)
+            }
             val stream = body.byteStream()
             val output = java.io.ByteArrayOutputStream(if (declared in 1..maxBytes) declared.toInt() else 8192)
             val buffer = ByteArray(64 * 1024)
-            var total = 0L
+            // 每个地址独立计数，换地址重试不会跨地址累积导致百分比虚高。
+            var downloaded = 0L
+            var lastNotify = 0L
+            notifyProgress(downloaded)
             while (true) {
                 val read = stream.read(buffer)
                 if (read < 0) break
-                total += read
-                if (total > maxBytes) throw PluginIndexException("响应超过大小限制: $url")
+                downloaded += read
+                if (downloaded > maxBytes) throw PluginIndexException("响应超过大小限制: $url")
                 output.write(buffer, 0, read)
+                val now = System.currentTimeMillis()
+                if (now - lastNotify >= PROGRESS_INTERVAL_MS) {
+                    lastNotify = now
+                    notifyProgress(downloaded)
+                }
             }
-            if (expectedSize != null && total != expectedSize) {
-                throw IOException("响应大小 $total 与声明 $expectedSize 不一致")
+            if (expectedSize != null && downloaded != expectedSize) {
+                throw IOException("响应大小 $downloaded 与声明 $expectedSize 不一致")
             }
+            // 下载完成强制到 100%（分母未知时也保证 UI 走满）。
+            onProgress(downloaded, downloaded)
             return output.toByteArray()
         }
     }
@@ -392,20 +425,14 @@ class PluginIndexClient @Inject constructor(
     private fun rawUrl(owner: String, repo: String, path: String): String =
         "$GITHUB_RAW/$owner/$repo/$DEFAULT_BRANCH/$path"
 
-    /**
-     * 把 GitHub 原始地址转成镜像加速地址（固定前缀 `https://gh.aivapp.cn/`，与设置里的镜像源无关）。
-     * 镜像站把完整原始 URL 直接拼在域名后，如：
-     * `https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`。
-     */
-    private fun mirrorUrl(url: String): String = "$GITHUB_MIRROR$url"
-
     private companion object {
         const val GITHUB_API = "https://api.github.com"
         const val GITHUB_RAW = "https://raw.githubusercontent.com"
-        /** GitHub 加速镜像前缀：优先走镜像，失败自动回退直连 GitHub。 */
-        const val GITHUB_MIRROR = "https://gh.aivapp.cn/"
         const val DEFAULT_BRANCH = "main"
         const val PACKAGES_DIR = "packages"
+
+        /** 进度回调节流间隔，与 ApkDownloader 保持一致。 */
+        const val PROGRESS_INTERVAL_MS = 100L
 
         /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
         const val MAX_RELEASES = 100
