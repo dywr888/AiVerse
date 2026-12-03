@@ -2403,6 +2403,14 @@
     <string name="chat_role_manage">Manage roles</string>
     <string name="chat_role_current">Current role</string>
     <string name="chat_role_empty">No roles yet</string>
+    <!-- Role workspace / switch confirmation (issue #442) -->
+    <string name="role_entry_workspace">Workspace · %1$s</string>
+    <string name="role_switch_bound">Bound · %1$s</string>
+    <string name="role_switch_confirm_title">Switch role</string>
+    <string name="role_switch_confirm_bound">This role is bound to workspace \"%1$s\", different from the current one.</string>
+    <string name="role_switch_confirm_running">There are running sessions in the current workspace; switching together will stop them and close terminal tabs.</string>
+    <string name="role_switch_together">Switch both</string>
+    <string name="role_switch_only_role">Role only</string>
     <string name="subagent_tools_allow">Allowed only: %1$s</string>
     <string name="subagent_tools_deny">Denied: %1$s</string>
     <string name="subagent_inject_none">No extra prompt injected</string>
@@ -3402,6 +3410,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="roles_field_workspace">Bound Workspace</string>
     <string name="roles_workspace_manage">Manage workspaces</string>
     <string name="roles_workspace_hint">Recommendation only; new sessions still follow the current workspace</string>
+    <string name="roles_workspace_manage_hint">Use the panel to create, rename or delete workspaces. Selecting a workspace here only binds it to this role without switching the global workspace.</string>
     <string name="roles_field_workspace_none">None</string>
     <string name="roles_field_workspace_placeholder">Select workspace</string>
     <string name="roles_avatar_emoji">Emoji</string>

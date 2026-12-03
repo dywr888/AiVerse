@@ -31,6 +31,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,6 +51,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -63,6 +65,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -792,6 +795,14 @@ internal fun splitLongContent(text: String): List<String> {
     return chunks
 }
 
+/** 角色切换确认状态（issue #442）：目标角色已绑定且绑定工作区与当前不同，需用户决定是否一起切工作区。 */
+private data class PendingRoleSwitch(
+    val role: Role,
+    val boundWorkspaceName: String,
+    val boundWorkspaceLabel: String,
+    val hasRunningSessions: Boolean
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AIChatPanel(
@@ -882,6 +893,8 @@ fun AIChatPanel(
         roleSwitcherViewModel.resolveCurrentRole(sessionRoleId, roleSheetRoles)
     }
     var showRoleSwitcher by remember { mutableStateOf(false) }
+    var pendingRoleSwitch by remember { mutableStateOf<PendingRoleSwitch?>(null) }
+    val workspaces = workspaceViewModel?.workspaces?.collectAsStateWithLifecycle()?.value.orEmpty()
     // 侧栏底部角色入口（issue #271）通过信号复用同一个角色抽屉，避免两处各养一份弹层状态。
     LaunchedEffect(openRoleSwitcherSignal) {
         if (openRoleSwitcherSignal > 0) {
@@ -2952,14 +2965,27 @@ fun AIChatPanel(
                 }
             )
         }
-        // 角色切换抽屉（issue #110）：点顶栏角色入口打开；切换即写回会话 roleId（切回默认置 null）。
+        // 角色切换抽屉（issue #110 / #442）：点顶栏或侧栏角色入口打开；切换即写回会话 roleId（切回默认置 null）。
         if (showRoleSwitcher) {
             val sid = currentSessionId
             RoleSheet(
                 roles = roleSheetRoles,
                 currentSessionRoleId = sessionRoleId,
+                workspaces = workspaces,
                 onSelectRole = { role ->
-                    if (sid != null) {
+                    val boundWorkspace = role.workspaceId?.let { id ->
+                        workspaces.firstOrNull { it.name == id }
+                    }
+                    val currentName = currentWorkspace?.name
+                    if (boundWorkspace != null && currentName != null && boundWorkspace.name != currentName) {
+                        // 绑定工作区与当前不同：先确认是否与角色一起切工作区（含运行会话停止提示，不叠两层弹窗）。
+                        pendingRoleSwitch = PendingRoleSwitch(
+                            role = role,
+                            boundWorkspaceName = boundWorkspace.name,
+                            boundWorkspaceLabel = boundWorkspace.displayLabel,
+                            hasRunningSessions = viewModel.hasRunningSessionsInCurrentWorkspace()
+                        )
+                    } else if (sid != null) {
                         roleSwitcherViewModel.switchSessionRole(
                             sessionId = sid,
                             roleId = if (role.id == Role.DEFAULT_ROLE_ID) null else role.id
@@ -2972,6 +2998,59 @@ fun AIChatPanel(
                     onOpenRoles()
                 },
                 onDismiss = { showRoleSwitcher = false }
+            )
+        }
+        // 角色切换确认（issue #442）：与角色抽屉同层挂载；取消只清状态，选「一起切换」时先停会话再切工作区与角色。
+        pendingRoleSwitch?.let { pending ->
+            AlertDialog(
+                onDismissRequest = { pendingRoleSwitch = null },
+                title = { Text(stringResource(R.string.role_switch_confirm_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.role_switch_confirm_bound, pending.boundWorkspaceLabel))
+                        if (pending.hasRunningSessions) {
+                            Spacer(Modifier.height(Spacing.sm))
+                            Text(stringResource(R.string.role_switch_confirm_running))
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        TextButton(onClick = {
+                            val sid = currentSessionId
+                            if (pending.hasRunningSessions) {
+                                viewModel.stopAllAndCloseTerminal()
+                            }
+                            workspaceViewModel?.selectWorkspace(pending.boundWorkspaceName)
+                            if (sid != null) {
+                                roleSwitcherViewModel.switchSessionRole(
+                                    sessionId = sid,
+                                    roleId = if (pending.role.id == Role.DEFAULT_ROLE_ID) null else pending.role.id
+                                )
+                            }
+                            pendingRoleSwitch = null
+                        }) {
+                            Text(stringResource(R.string.role_switch_together))
+                        }
+                        TextButton(onClick = {
+                            val sid = currentSessionId
+                            if (sid != null) {
+                                roleSwitcherViewModel.switchSessionRole(
+                                    sessionId = sid,
+                                    roleId = if (pending.role.id == Role.DEFAULT_ROLE_ID) null else pending.role.id
+                                )
+                            }
+                            pendingRoleSwitch = null
+                        }) {
+                            Text(stringResource(R.string.role_switch_only_role))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingRoleSwitch = null }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
             )
         }
         attachmentSheet?.let { attachment ->

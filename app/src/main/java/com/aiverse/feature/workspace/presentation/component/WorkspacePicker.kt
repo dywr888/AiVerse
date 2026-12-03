@@ -181,7 +181,9 @@ internal fun WorkspaceSelectionHost(
     onDismiss: () -> Unit,
     viewModel: WorkspaceViewModel,
     hasRunningSessions: () -> Boolean,
-    onSwitchConfirmed: () -> Unit
+    onSwitchConfirmed: () -> Unit,
+    /** 非空时点选工作区仅回调此绑定逻辑并关闭面板，不切换全局工作区、不弹运行会话确认（角色编辑页用）。 */
+    onWorkspaceSelected: ((Workspace) -> Unit)? = null
 ) {
     val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
     val current by viewModel.current.collectAsStateWithLifecycle()
@@ -195,6 +197,12 @@ internal fun WorkspaceSelectionHost(
     var dontShowExternalWarningAgain by remember { mutableStateOf(false) }
 
     fun select(ws: Workspace) {
+        val onBind = onWorkspaceSelected
+        if (onBind != null) {
+            onBind(ws)
+            onDismiss()
+            return
+        }
         if (hasRunningSessions()) {
             pendingWorkspaceSelect = ws
         } else {
@@ -311,8 +319,13 @@ internal fun WorkspaceSelectionHost(
             text = { Text(stringResource(R.string.workspace_switch_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
-                    onSwitchConfirmed()
-                    viewModel.selectWorkspace(ws.name)
+                    val onBind = onWorkspaceSelected
+                    if (onBind != null) {
+                        onBind(ws)
+                    } else {
+                        onSwitchConfirmed()
+                        viewModel.selectWorkspace(ws.name)
+                    }
                     pendingWorkspaceSelect = null
                     onDismiss()
                 }) { Text(stringResource(R.string.workspace_confirm)) }

@@ -2402,6 +2402,14 @@
     <string name="chat_role_manage">管理角色</string>
     <string name="chat_role_current">当前角色</string>
     <string name="chat_role_empty">暂无角色</string>
+    <!-- Role workspace / switch confirmation (issue #442) -->
+    <string name="role_entry_workspace">工作区 · %1$s</string>
+    <string name="role_switch_bound">绑定 · %1$s</string>
+    <string name="role_switch_confirm_title">切换角色</string>
+    <string name="role_switch_confirm_bound">该角色绑定了工作区「%1$s」，与当前工作区不同。</string>
+    <string name="role_switch_confirm_running">当前工作区有运行中的会话，一起切换会停止会话并关闭终端标签。</string>
+    <string name="role_switch_together">一起切换</string>
+    <string name="role_switch_only_role">只切角色</string>
     <string name="subagent_all_tools">继承全量工具（不含 task）</string>
     <string name="subagent_tools_allow">仅允许：%1$s</string>
     <string name="subagent_tools_deny">禁用：%1$s</string>
@@ -3401,6 +3409,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="roles_field_workspace">绑定工作区</string>
     <string name="roles_workspace_manage">管理工作区</string>
     <string name="roles_workspace_hint">仅作推荐，新建会话仍落在当前工作区</string>
+    <string name="roles_workspace_manage_hint">在面板中可新建、重命名或删除工作区；点选仅绑定该角色，不会切换全局工作区</string>
     <string name="roles_field_workspace_none">不绑定</string>
     <string name="roles_field_workspace_placeholder">选择工作区</string>
     <string name="roles_avatar_emoji">Emoji</string>
