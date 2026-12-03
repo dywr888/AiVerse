@@ -632,6 +632,7 @@ fun ChatDrawerContent(
             // 角色入口与收藏同一张卡片、同一种行样式，不再单独占一个分组框。
             DrawerRoleRow(
                 role = currentRole,
+                workspaceName = workspaceName,
                 onClick = onOpenRoleSwitcher
             )
             SettingsDivider()
@@ -3059,21 +3060,21 @@ private fun sessionGroupLabel(groupKey: String, anchorSession: ChatSession): Str
 }
 
 /**
- * 侧栏底部角色入口（issue #271）：头像 + 角色名 + 绑定工作区，点击打开角色切换抽屉。
- * 只负责展示与点击，角色解析与切换仍复用顶栏原有的 RoleSheet。
+ * 侧栏底部角色入口（issue #271 / #442）：头像 + 角色名 + 当前实际所在工作区，点击打开角色切换抽屉。
+ * 副标题取上层传入的当前工作区别名，而非角色绑定值（#309 后绑定已不影响会话落点）。
  */
 @Composable
 private fun DrawerRoleRow(
     role: Role?,
+    workspaceName: String,
     onClick: () -> Unit
 ) {
-    val workspaceName = role?.workspaceId.orEmpty()
     SettingsRow(
         title = role?.name ?: stringResource(R.string.chat_role_default),
         subtitle = if (workspaceName.isBlank()) {
             stringResource(R.string.chat_role_workspace_follow)
         } else {
-            stringResource(R.string.chat_role_workspace_bound, workspaceName)
+            stringResource(R.string.role_entry_workspace, workspaceName)
         },
         onClick = onClick,
         leading = {
