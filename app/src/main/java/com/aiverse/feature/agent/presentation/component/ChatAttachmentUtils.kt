@@ -176,18 +176,23 @@ internal fun clipboardImageFailedMessage(context: Context): String =
 /**
  * 取剪贴板里的图片 Uri。纯文本 / 纯文件剪贴板返回空列表。
  *
- * 判定先看 [android.content.ClipDescription] 是否含 image 通配类型：纯图片剪贴板通常没有文本类型，
- * 因此系统默认的「粘贴」菜单项压根不会出现（这正是 issue #432 里「粘贴图片没反应」的根因）。
- * 部分 provider 的 `getType` 返回 null，此时按描述里的 image 通配类型兜底放行，不因取不到 MIME 就丢掉图片。
+ * 判定以每个 item 的实际 MIME 为准，不先看 [android.content.ClipDescription]：
+ * 不少 ROM 复制图片时描述里只声明 `text/uri-list` 或全量通配，若先按描述一票否决，
+ * 用户点了「粘贴图片」会静默无反应。描述只用作 getType 取不到时的兜底。
  */
 internal fun clipboardImageUris(context: Context, clipboard: ClipboardManager): List<Uri> {
     val clip = clipboard.primaryClip ?: return emptyList()
-    val description = clipboard.primaryClipDescription ?: clip.description ?: return emptyList()
-    if (!description.hasMimeType("image/*")) return emptyList()
+    if (clip.itemCount == 0) return emptyList()
+    val description = clipboard.primaryClipDescription ?: clip.description
+    val descriptionSaysImage = description?.hasMimeType("image/*") == true
     return (0 until clip.itemCount).mapNotNull { index ->
         val uri = clip.getItemAt(index).uri ?: return@mapNotNull null
         val resolved = runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        uri.takeIf { resolved == null || resolved.startsWith("image/") }
+        when {
+            resolved != null -> uri.takeIf { resolved.startsWith("image/") }
+            // 取不到 MIME 时：描述声明了图片，或拿不到描述，都先放行交给下游按图片处理。
+            else -> uri.takeIf { descriptionSaysImage || description == null }
+        }
     }
 }
 

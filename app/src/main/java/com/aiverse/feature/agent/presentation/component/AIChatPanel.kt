@@ -1562,13 +1562,13 @@ fun AIChatPanel(
      * 非图片剪贴板直接忽略，不干扰系统默认的文本粘贴；落盘成功后按偏好分两路：
      * 「粘贴图片直接上传」开启时直接进待发送附件，关闭时弹预览确认抽屉。
      */
-    fun handleClipboardImagePaste() {
+    fun handleClipboardImagePaste(fromMenu: Boolean = false) {
         val manager = clipboardManager ?: return
         val uris = clipboardImageUris(context, manager)
         if (uris.isEmpty()) {
-            // 声明了 image/* 却拿不到可用 Uri（部分 provider 不给 uri）：提示读取失败；
-            // 纯文本 / 纯文件剪贴板静默返回，不干扰系统默认的文本粘贴。
-            if (manager.primaryClipDescription?.hasMimeType("image/*") == true) {
+            // 剪贴板监听是自动触发的，非图片时静默，不干扰默认文本粘贴；
+            // 用户从长按菜单主动点「粘贴图片」时则必须给反馈，否则看起来像点了没反应。
+            if (fromMenu) {
                 Toast.makeText(context, clipboardImageFailedMessage(context), Toast.LENGTH_SHORT).show()
             }
             return
@@ -2781,8 +2781,10 @@ fun AIChatPanel(
                 onUndoOptimize = { viewModel.undoOptimize() },
                 onOpenOptimizeModelSettings = onOpenOptimizeModelSettings,
                 onOpenInEditor = onOpenInEditor,
-                // 粘贴剪贴板图片（issue #432）：长按菜单与输入框聚焦时的剪贴板变化都走同一处理。
-                onClipboardImagePasted = { handleClipboardImagePaste() },
+                // 粘贴剪贴板图片（issue #432）：长按菜单是用户主动操作，取不到图要提示；
+                // 剪贴板监听是自动触发，非图片时静默，不干扰默认文本粘贴。
+                onPasteImageFromMenu = { handleClipboardImagePaste(fromMenu = true) },
+                onClipboardImageChanged = { handleClipboardImagePaste(fromMenu = false) },
                 // 主页模型弹层的「测试」按钮：直接复用设置页的连通性测试链路，状态由弹层自己持有。
                 onRunModelTest = settingsViewModel?.let { svm -> { p, m -> svm.runModelTest(p, m) } },
                 inputBarPrefs = inputBarPrefs,

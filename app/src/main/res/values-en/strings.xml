@@ -1374,7 +1374,9 @@
     <string name="chat_export_sessions_done">Exported %1$d sessions</string>
     <string name="chat_export_sessions_failed">Batch export failed</string>
     <string name="chat_export_session_failed">Export failed</string>
-    <string name="chat_export_session_done_path">Session exported: [%1$s](%1$s)</string>
+    <string name="chat_export_session_done_path">Session exported: [%1$s](%1$s)\n\n[Open in another app](share:%1$s)</string>
+    <string name="chat_export_share_chooser">Open exported session with</string>
+    <string name="chat_export_share_failed">Share failed: file not readable</string>
     <string name="chat_export_session_failed_reason">Export failed: %1$s</string>
     <string name="chat_export_workspace_not_ready">Export failed: workspace is not ready yet. Try again in a moment.</string>
     <string name="chat_paste_image_action">Paste image</string>

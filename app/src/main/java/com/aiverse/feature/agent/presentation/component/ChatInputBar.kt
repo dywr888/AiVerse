@@ -268,9 +268,12 @@ internal fun ChatInputBar(
     onOpenMcp: () -> Unit = {},
     /** 待发送附件「应用内预览」：打开编辑器并直接进预览模式（容器路径）。 */
     onOpenInEditor: (String) -> Unit = {},
-    /** 粘贴剪贴板图片（issue #432）：长按菜单「粘贴图片」与输入框聚焦时剪贴板变化都走这里，
-     *  由宿主判定是否真是图片（非图片直接忽略，不干扰默认文本粘贴）。 */
-    onClipboardImagePasted: () -> Unit = {},
+    /** 粘贴剪贴板图片（issue #432）长按菜单入口：用户主动点「粘贴图片」时为 true 语义，
+     *  取不到图必须给提示，否则看起来像点了没反应。 */
+    onPasteImageFromMenu: () -> Unit = {},
+    /** 粘贴剪贴板图片（issue #432）剪贴板监听入口：输入框聚焦期间剪贴板变化自动触发，
+     *  非图片时应静默，不干扰默认文本粘贴。 */
+    onClipboardImageChanged: () -> Unit = {},
     /** 主页模型弹层的连通性测试：null（无设置页 ViewModel 的宿主）时弹层不显示测试按钮。 */
     onRunModelTest: (suspend (AIProviderConfig, String) -> ModelTestResult)? = null,
     /** 输入框快捷栏可开关项快照。 */
@@ -294,12 +297,12 @@ internal fun ChatInputBar(
         inputContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
     // 监听器只在 focus / manager 变化时重建，用 rememberUpdatedState 保证回调不捕获陈旧 lambda。
-    val currentOnClipboardImagePasted by rememberUpdatedState(onClipboardImagePasted)
+    val currentOnClipboardImageChanged by rememberUpdatedState(onClipboardImageChanged)
     DisposableEffect(clipboardManager, hasInputFocus) {
         if (clipboardManager == null || !hasInputFocus) return@DisposableEffect onDispose { }
         // 兜底入口：覆盖直接粘贴 / Ctrl+V 的肌肉记忆；是否真为图片由宿主判定。
         val listener = ClipboardManager.OnPrimaryClipChangedListener {
-            currentOnClipboardImagePasted()
+            currentOnClipboardImageChanged()
         }
         clipboardManager.addPrimaryClipChangedListener(listener)
         onDispose { clipboardManager.removePrimaryClipChangedListener(listener) }
@@ -683,8 +686,10 @@ internal fun ChatInputBar(
                             // 长按菜单入口（主）：纯图片剪贴板不含 text/*，系统默认「粘贴」项压根不出现，
                             // 这里补一个自定义项把图片落盘成附件。
                             .appendTextContextMenuComponents {
-                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
-                                    onClipboardImagePasted()
+                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) { session ->
+                                    // 先关菜单再执行：不关的话菜单浮层会盖住预览抽屉/提示，看起来像「点了没反应」。
+                                    session.close()
+                                    onPasteImageFromMenu()
                                 }
                             },
                         placeholder = {
@@ -1266,7 +1271,7 @@ internal fun ChatInputBar(
             value = value,
             onValueChange = onValueChange,
             placeholder = stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
-            onClipboardImagePasted = onClipboardImagePasted,
+            onPasteImageFromMenu = onPasteImageFromMenu,
             onDismiss = { showFullScreenInput = false }
         )
     }
@@ -1281,7 +1286,7 @@ private fun FullScreenInputDialog(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    onClipboardImagePasted: () -> Unit = {},
+    onPasteImageFromMenu: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -1351,8 +1356,9 @@ private fun FullScreenInputDialog(
                         .weight(1f)
                         .focusRequester(focusRequester)
                         .appendTextContextMenuComponents {
-                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
-                                onClipboardImagePasted()
+                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) { session ->
+                                session.close()
+                                onPasteImageFromMenu()
                             }
                         },
                     placeholder = {

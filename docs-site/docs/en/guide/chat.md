@@ -113,7 +113,7 @@ Conversation and goals:
 -   `/goal`: set / view / pause / resume / clear the current session's ongoing goal, with the AI autonomously looping toward it until achieved or the budget runs out. See [Session Goals](https://www.aivapp.cn/en/guide/goal).
 -   `/schedule`: create, list, enable, disable, or delete scheduled tasks; see [Scheduled Tasks](#scheduled-tasks-schedule).
 -   `/new`: start a new blank session.
--   `/export`: export the current session as a Markdown file saved under `.aiverse/export/` in the workspace. The chat shows the short path relative to the workspace; tap it to open the file in the built-in editor.
+-   `/export`: export the current session as a Markdown file saved under `.aiverse/export/` in the workspace. The chat shows the short path relative to the workspace; tap it to open the file in the built-in editor. Below it there's also "Open in another app", which brings up the system share sheet so the Markdown can be opened or saved by any compatible app.
 -   `/result`: insert a task result card summarizing the latest round's file changes (new / modified, with an expandable list) and failed tool calls; `/result all` shows the whole session's cumulative result, deduplicated by path. The card is only inserted when this command is used, shows a lightweight notice when there are no file changes, and displays "Unverified" rather than inferring success when no tool call failed.
 
 Help:

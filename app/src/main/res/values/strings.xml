@@ -1500,7 +1500,9 @@
     <string name="chat_export_sessions_done">已导出 %1$d 条会话</string>
     <string name="chat_export_sessions_failed">批量导出失败</string>
     <string name="chat_export_session_failed">导出失败</string>
-    <string name="chat_export_session_done_path">会话已导出：[%1$s](%1$s)</string>
+    <string name="chat_export_session_done_path">会话已导出：[%1$s](%1$s)\n\n[在其它应用中打开](share:%1$s)</string>
+    <string name="chat_export_share_chooser">选择应用打开导出的会话</string>
+    <string name="chat_export_share_failed">分享失败：文件不可读</string>
     <string name="chat_export_session_failed_reason">导出失败：%1$s</string>
     <string name="chat_export_workspace_not_ready">导出失败：工作区尚未就绪，请稍后重试</string>
     <string name="chat_paste_image_action">粘贴图片</string>

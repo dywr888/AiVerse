@@ -84,6 +84,28 @@ class FileShareExport(
         }
     }
 
+    /**
+     * 分享单个已存在文件（如导出的 md）：经 FileProvider 授权后拉系统分享面板，
+     * 让用户在其它应用里打开。文件不在 FileProvider 可授权范围时 [onResult] 回 false。
+     */
+    fun shareFile(file: File, mimeType: String, chooserTitle: String, onResult: (Boolean) -> Unit) {
+        // FileProvider.getUriForFile 是纯计算（读已声明 path 做匹配），不必切线程。
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+        if (uri == null) {
+            onResult(false)
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        shareLauncher.launch(Intent.createChooser(send, chooserTitle))
+        onResult(true)
+    }
+
     /** 用 SAF CreateDocument 导出 zip 字节流到用户选择的位置；[onResult] 报告是否成功。 */
     fun exportZip(bytes: ByteArray, suggestedName: String, onResult: (Boolean) -> Unit) {
         pendingExportBytes = bytes
