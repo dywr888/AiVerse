@@ -184,7 +184,9 @@ private class QuickActionSlot(
     val labelRes: Int,
     val onTrigger: () -> Unit,
     val buttonContent: @Composable () -> Unit,
-    val hostContent: @Composable () -> Unit
+    val hostContent: @Composable () -> Unit,
+    /** 快捷栏开关是否展示该按钮；false 时按钮不进快捷栏/溢出菜单，但弹层宿主仍组合，保证斜杠命令能打开抽屉（#451）。 */
+    val barVisible: Boolean = true
 )
 
 @Composable
@@ -885,12 +887,13 @@ internal fun ChatInputBar(
                             // 快捷栏按钮顺序统一为设置页「快捷栏」排序（按使用频率，高频靠前）。
                             // 每个可开关项携带图标/中文名/触发逻辑，供溢出菜单以「图标+文字」项展示。
                             val quickSlots: List<QuickActionSlot> = buildList {
-                                if (inputBarPrefs.showModel) add(QuickActionSlot(
-                                    action = InputBarQuickAction.MODEL,
-                                    icon = FeatherIcons.Cpu,
-                                    labelRes = R.string.inputbar_action_model,
-                                    onTrigger = { modelOpenSignal++ },
-                                    buttonContent = @Composable {
+                            add(QuickActionSlot(
+                                action = InputBarQuickAction.MODEL,
+                                icon = FeatherIcons.Cpu,
+                                labelRes = R.string.inputbar_action_model,
+                                onTrigger = { modelOpenSignal++ },
+                                barVisible = inputBarPrefs.showModel,
+                                buttonContent = @Composable {
                                         ModelIconButton(
                                             provider = activeProvider,
                                             providers = providers,
@@ -918,13 +921,14 @@ internal fun ChatInputBar(
                                         )
                                     }
                                 ))
-                                if (workspaceViewModel != null && inputBarPrefs.showFolder) {
+                                if (workspaceViewModel != null) {
                                     val ws = workspaceViewModel
                                     add(QuickActionSlot(
                                         action = InputBarQuickAction.FOLDER,
                                         icon = FeatherIcons.Folder,
                                         labelRes = R.string.inputbar_action_folder,
                                         onTrigger = { folderOpenSignal++ },
+                                        barVisible = inputBarPrefs.showFolder,
                                         buttonContent = @Composable {
                                             WorkspaceIconButton(
                                                 viewModel = ws,
@@ -946,11 +950,12 @@ internal fun ChatInputBar(
                                         }
                                     ))
                                 }
-                                if (inputBarPrefs.showMcp) add(QuickActionSlot(
+                                add(QuickActionSlot(
                                     action = InputBarQuickAction.MCP,
                                     icon = FeatherIcons.Box,
                                     labelRes = R.string.inputbar_action_mcp,
                                     onTrigger = { onOpenMcp() },
+                                    barVisible = inputBarPrefs.showMcp,
                                     buttonContent = @Composable {
                                         IconButton(onClick = onOpenMcp, modifier = Modifier.size(32.dp)) {
                                             Icon(
@@ -963,11 +968,12 @@ internal fun ChatInputBar(
                                     },
                                     hostContent = @Composable { }
                                 ))
-                                if (hasReasoningControl && inputBarPrefs.showThinking) add(QuickActionSlot(
+                                if (hasReasoningControl) add(QuickActionSlot(
                                     action = InputBarQuickAction.THINKING,
                                     icon = FeatherIcons.Zap,
                                     labelRes = R.string.inputbar_action_thinking,
                                     onTrigger = { thinkingOpenSignal++ },
+                                    barVisible = inputBarPrefs.showThinking,
                                     buttonContent = @Composable {
                                         ReasoningEffortSelector(
                                             effort = reasoningEffort,
@@ -992,11 +998,12 @@ internal fun ChatInputBar(
                                         )
                                     }
                                 ))
-                                if (inputBarPrefs.showWebSearch) add(QuickActionSlot(
+                                add(QuickActionSlot(
                                     action = InputBarQuickAction.WEB_SEARCH,
                                     icon = FeatherIcons.Globe,
                                     labelRes = R.string.inputbar_action_web_search,
                                     onTrigger = { onToggleWebSearch() },
+                                    barVisible = inputBarPrefs.showWebSearch,
                                     buttonContent = @Composable {
                                         // 单击切换联网搜索；长按跳「设置 → 搜索提供商」，与模型按钮长按跳供应商一致。
                                         Box(
@@ -1022,11 +1029,14 @@ internal fun ChatInputBar(
                             }.sortedBy { DEFAULT_QUICK_ACTION_ORDER.indexOf(it.action) }
                             val visibleItems = mutableListOf<QuickActionSlot>()
                             val overflowItems = mutableListOf<QuickActionSlot>()
+                            // 开关关闭的项：不进快捷栏/溢出菜单，但仍保留隐形宿主，保证斜杠命令能打开对应抽屉（#451）。
+                            val hiddenItems = quickSlots.filter { !it.barVisible }
                             // 首帧测量完成前 itemWidths 为空，用预估宽度分配，避免把全部按钮塞进单行被裁剪
                             // （表现为按钮「隐藏」且无溢出入口）。
                             val estimateW = with(density) { 32.dp.toPx() }.toInt()
                             var used = 0
                             for (slot in quickSlots) {
+                                if (!slot.barVisible) continue
                                 val w = itemWidths[slot.action] ?: estimateW
                                 if (used + w <= maxWpx) {
                                     visibleItems.add(slot)
@@ -1094,9 +1104,9 @@ internal fun ChatInputBar(
                                     }
                                 }
                             }
-                            // 隐形宿主：让溢出项中的弹层组件（model/thinking/folder）保持组合，
-                            // 点击溢出菜单项递增 openSignal 时才能打开对应弹层（按钮本身隐藏）。
-                            overflowItems.forEach { slot ->
+                            // 隐形宿主：让溢出项与开关关闭项中的弹层组件（model/thinking/folder）保持组合，
+                            // 点击溢出菜单或斜杠命令递增 openSignal 时才能打开对应弹层（按钮本身隐藏）。
+                            (overflowItems + hiddenItems).forEach { slot ->
                                 Box(modifier = Modifier.size(0.dp)) {
                                     slot.hostContent()
                                 }
