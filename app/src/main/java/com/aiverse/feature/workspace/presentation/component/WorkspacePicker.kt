@@ -262,6 +262,7 @@ internal fun WorkspaceSelectionHost(
         WorkspaceSheet(
             workspaces = workspaces,
             selectedName = highlightName ?: current?.name,
+            current = current,
             isLocalMode = isLocalMode,
             onAddExternal = {
                 if (externalWarningDismissed) folderLauncher.launch(null)
@@ -351,6 +352,7 @@ internal fun WorkspaceSelectionHost(
 private fun WorkspaceSheet(
     workspaces: List<Workspace>,
     selectedName: String?,
+    current: Workspace?,
     isLocalMode: Boolean,
     onAddExternal: () -> Unit,
     onSelect: (Workspace) -> Unit,
