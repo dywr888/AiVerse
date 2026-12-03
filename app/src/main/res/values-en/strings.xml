@@ -3420,6 +3420,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="roles_workspace_manage">Manage workspaces</string>
     <string name="roles_workspace_hint">Recommendation only; new sessions still follow the current workspace</string>
     <string name="roles_workspace_manage_hint">Use the panel to create, rename or delete workspaces. Selecting a workspace here only binds it to this role without switching the global workspace.</string>
+    <string name="roles_workspace_bind_hint">Tap the bound workspace again to unbind and follow the current workspace</string>
     <string name="roles_field_workspace_none">None</string>
     <string name="roles_field_workspace_placeholder">Select workspace</string>
     <string name="roles_avatar_emoji">Emoji</string>

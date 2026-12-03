@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,8 +63,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aiverse.feature.workspace.presentation.WorkspaceViewModel
 import com.aiverse.feature.workspace.presentation.component.WorkspaceSelectionHost
 import compose.icons.feathericons.ArrowLeft
-import compose.icons.feathericons.ChevronDown
-import compose.icons.feathericons.Folder
+import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.UploadCloud
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,7 +95,6 @@ internal fun RoleEditorScreen(
     var avatarKindName by rememberSaveable { mutableStateOf(initial?.avatarKind?.name ?: AvatarKind.NONE.name) }
     var avatarValue by rememberSaveable { mutableStateOf(initial?.avatarValue ?: "") }
     var selectedWorkspaceId by rememberSaveable { mutableStateOf(initial?.workspaceId ?: "") }
-    var workspaceDropdownExpanded by rememberSaveable { mutableStateOf(false) }
 
     val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
     val workspaceViewModel: WorkspaceViewModel = hiltViewModel()
@@ -347,68 +344,44 @@ internal fun RoleEditorScreen(
 
             SettingsGroupHeader(text = stringResource(R.string.roles_field_workspace))
             SettingsGroup {
-                Column(
-                    modifier = Modifier.padding(horizontal = t.lg, vertical = t.md),
-                    verticalArrangement = Arrangement.spacedBy(t.sm)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .clickable { showWorkspaceDrawer = true }
+                        .padding(horizontal = t.lg, vertical = t.md),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { workspaceDropdownExpanded = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        val selectedWs = workspaces.find { it.name == selectedWorkspaceId }
-                        Text(
-                            text = selectedWs?.displayLabel
-                                ?: selectedWorkspaceId.takeIf { it.isNotBlank() }
-                                ?: stringResource(R.string.roles_field_workspace_none),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (selectedWorkspaceId.isBlank())
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onSurface
-                        )
-                        Icon(
-                            imageVector = FeatherIcons.ChevronDown,
-                            contentDescription = stringResource(R.string.roles_field_workspace_placeholder),
-                            modifier = Modifier.size(t.scale(18))
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = workspaceDropdownExpanded,
-                        onDismissRequest = { workspaceDropdownExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.roles_field_workspace_none)) },
-                            onClick = {
-                                selectedWorkspaceId = ""
-                                workspaceDropdownExpanded = false
-                            }
-                        )
-                        workspaces.forEach { ws ->
-                            DropdownMenuItem(
-                                text = { Text(ws.displayLabel) },
-                                onClick = {
-                                    selectedWorkspaceId = ws.name
-                                    workspaceDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                    TextButton(
-                        onClick = { showWorkspaceDrawer = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(FeatherIcons.Folder, contentDescription = null, modifier = Modifier.size(t.scale(16)))
-                        Spacer(Modifier.width(Spacing.xs))
-                        Text(stringResource(R.string.roles_workspace_manage))
-                    }
                     Text(
-                        text = stringResource(R.string.roles_workspace_manage_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = stringResource(R.string.roles_field_workspace),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val selectedWs = workspaces.find { it.name == selectedWorkspaceId }
+                    Text(
+                        text = selectedWs?.displayLabel
+                            ?: selectedWorkspaceId.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.roles_field_workspace_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (selectedWorkspaceId.isBlank())
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Icon(
+                        imageVector = FeatherIcons.ChevronRight,
+                        contentDescription = stringResource(R.string.roles_field_workspace_placeholder),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(t.scale(18))
                     )
                 }
+                Text(
+                    text = stringResource(R.string.roles_workspace_bind_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = t.lg, vertical = t.xs)
+                )
             }
         }
     }
@@ -421,7 +394,9 @@ internal fun RoleEditorScreen(
         viewModel = workspaceViewModel,
         hasRunningSessions = { false },
         onSwitchConfirmed = {},
-        onWorkspaceSelected = { ws -> selectedWorkspaceId = ws.name }
+        onWorkspaceSelected = { ws -> selectedWorkspaceId = ws.name },
+        highlightName = selectedWorkspaceId.takeIf { it.isNotBlank() },
+        onUnbind = { selectedWorkspaceId = "" }
     )
 }
 
