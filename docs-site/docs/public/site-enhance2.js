@@ -94,7 +94,18 @@
       ]},
       { text: 'Extension Development', items: [
         { text: 'Custom Dashboard Cards', link: '/en/advanced/dashboard-cards' },
-        { text: 'Plugin Development Guide', link: '/en/advanced/plugin-dev' }
+        { text: 'Plugin Development', collapsed: false, items: [
+          { text: 'Overview', link: '/en/advanced/plugin' },
+          { text: 'Install, Packaging & Troubleshooting', link: '/en/advanced/plugin-start' },
+          { text: 'Toolchain, SDK & Sample Plugins', link: '/en/advanced/plugin-sdk' },
+          { text: 'Manifest Fields & Contribution Types', link: '/en/advanced/plugin-manifest' },
+          { text: 'Contributions & Authorization Declarations', link: '/en/advanced/plugin-contributions' },
+          { text: 'Runtime Protocol & Delegated Execution', link: '/en/advanced/plugin-runtime' },
+          { text: 'Process-side host.* API', link: '/en/advanced/plugin-host-api' },
+          { text: 'Page Bridge & Slot Entries', link: '/en/advanced/plugin-page' },
+          { text: 'Lifecycle Hooks', link: '/en/advanced/plugin-hooks' },
+          { text: 'External Session Source Protocol', link: '/en/advanced/plugin-session' }
+        ]}
       ]}
     ]
   };
@@ -139,8 +150,7 @@
     '/en/advanced/playwright-mcp': '/advanced/playwright-mcp',
     '/en/advanced/adb-wireless-debug': '/advanced/adb-wireless-debug',
     '/en/advanced/reasoning-modes': '/advanced/reasoning-modes',
-    '/en/advanced/dashboard-cards': '/advanced/dashboard-cards',
-    '/en/advanced/plugin-dev': '/advanced/plugin-dev'
+    '/en/advanced/dashboard-cards': '/advanced/dashboard-cards'
   };
 
   var curPath = normalize(path).replace(/\/$/, '');

@@ -290,8 +290,50 @@ const siteData = {
               "link": "/advanced/dashboard-cards"
             },
             {
-              "text": "插件开发指南",
-              "link": "/advanced/plugin-dev"
+              "text": "插件开发",
+              "collapsed": false,
+              "items": [
+                {
+                  "text": "总览",
+                  "link": "/advanced/plugin"
+                },
+                {
+                  "text": "安装、打包与排错",
+                  "link": "/advanced/plugin-start"
+                },
+                {
+                  "text": "工具链、SDK 与示例插件",
+                  "link": "/advanced/plugin-sdk"
+                },
+                {
+                  "text": "清单字段与贡献类型",
+                  "link": "/advanced/plugin-manifest"
+                },
+                {
+                  "text": "贡献与授权声明",
+                  "link": "/advanced/plugin-contributions"
+                },
+                {
+                  "text": "运行时协议与委托执行",
+                  "link": "/advanced/plugin-runtime"
+                },
+                {
+                  "text": "进程侧 host.* 接口",
+                  "link": "/advanced/plugin-host-api"
+                },
+                {
+                  "text": "页面桥与槽位入口",
+                  "link": "/advanced/plugin-page"
+                },
+                {
+                  "text": "生命周期 Hooks",
+                  "link": "/advanced/plugin-hooks"
+                },
+                {
+                  "text": "外部会话源协议",
+                  "link": "/advanced/plugin-session"
+                }
+              ]
             }
           ]
         }
@@ -548,8 +590,50 @@ const siteData = {
               "link": "/en/advanced/dashboard-cards"
             },
             {
-              "text": "Plugin Development Guide",
-              "link": "/en/advanced/plugin-dev"
+              "text": "Plugin Development",
+              "collapsed": false,
+              "items": [
+                {
+                  "text": "Overview",
+                  "link": "/en/advanced/plugin"
+                },
+                {
+                  "text": "Install, Packaging & Troubleshooting",
+                  "link": "/en/advanced/plugin-start"
+                },
+                {
+                  "text": "Toolchain, SDK & Sample Plugins",
+                  "link": "/en/advanced/plugin-sdk"
+                },
+                {
+                  "text": "Manifest Fields & Contribution Types",
+                  "link": "/en/advanced/plugin-manifest"
+                },
+                {
+                  "text": "Contributions & Authorization Declarations",
+                  "link": "/en/advanced/plugin-contributions"
+                },
+                {
+                  "text": "Runtime Protocol & Delegated Execution",
+                  "link": "/en/advanced/plugin-runtime"
+                },
+                {
+                  "text": "Process-side host.* API",
+                  "link": "/en/advanced/plugin-host-api"
+                },
+                {
+                  "text": "Page Bridge & Slot Entries",
+                  "link": "/en/advanced/plugin-page"
+                },
+                {
+                  "text": "Lifecycle Hooks",
+                  "link": "/en/advanced/plugin-hooks"
+                },
+                {
+                  "text": "External Session Source Protocol",
+                  "link": "/en/advanced/plugin-session"
+                }
+              ]
             }
           ]
         }
@@ -904,8 +988,50 @@ const siteData = {
                   "link": "/en/advanced/dashboard-cards"
                 },
                 {
-                  "text": "Plugin Development Guide",
-                  "link": "/en/advanced/plugin-dev"
+                  "text": "Plugin Development",
+                  "collapsed": false,
+                  "items": [
+                    {
+                      "text": "Overview",
+                      "link": "/en/advanced/plugin"
+                    },
+                    {
+                      "text": "Install, Packaging & Troubleshooting",
+                      "link": "/en/advanced/plugin-start"
+                    },
+                    {
+                      "text": "Toolchain, SDK & Sample Plugins",
+                      "link": "/en/advanced/plugin-sdk"
+                    },
+                    {
+                      "text": "Manifest Fields & Contribution Types",
+                      "link": "/en/advanced/plugin-manifest"
+                    },
+                    {
+                      "text": "Contributions & Authorization Declarations",
+                      "link": "/en/advanced/plugin-contributions"
+                    },
+                    {
+                      "text": "Runtime Protocol & Delegated Execution",
+                      "link": "/en/advanced/plugin-runtime"
+                    },
+                    {
+                      "text": "Process-side host.* API",
+                      "link": "/en/advanced/plugin-host-api"
+                    },
+                    {
+                      "text": "Page Bridge & Slot Entries",
+                      "link": "/en/advanced/plugin-page"
+                    },
+                    {
+                      "text": "Lifecycle Hooks",
+                      "link": "/en/advanced/plugin-hooks"
+                    },
+                    {
+                      "text": "External Session Source Protocol",
+                      "link": "/en/advanced/plugin-session"
+                    }
+                  ]
                 }
               ]
             }
@@ -947,7 +1073,59 @@ export default defineConfig({
   description: siteData.description,
   cleanUrls: true,
   lastUpdated: true,
-  sitemap: { hostname: 'https://www.aivapp.cn' },
+  sitemap: {
+    hostname: 'https://www.aivapp.cn',
+    transformItems(items) {
+      // 排除被误渲染成页面的说明文档（public/status/README.md）
+      const filtered = items.filter((item) => !/^\/?public\/status\/README$/.test(item.url))
+      // 追加非 Markdown 路由的静态页：下载 / 版本历史 / 服务状态（中英成对 hreflang）
+      const staticPages = [
+        {
+          url: '/download',
+          links: [
+            { url: '/download', lang: 'zh-Hans' },
+            { url: '/en/download', lang: 'en' }
+          ]
+        },
+        {
+          url: '/versions',
+          links: [
+            { url: '/versions', lang: 'zh-Hans' },
+            { url: '/en/versions', lang: 'en' }
+          ]
+        },
+        {
+          url: '/status',
+          links: [
+            { url: '/status', lang: 'zh-Hans' },
+            { url: '/en/status', lang: 'en' }
+          ]
+        },
+        {
+          url: '/en/download',
+          links: [
+            { url: '/download', lang: 'zh-Hans' },
+            { url: '/en/download', lang: 'en' }
+          ]
+        },
+        {
+          url: '/en/versions',
+          links: [
+            { url: '/versions', lang: 'zh-Hans' },
+            { url: '/en/versions', lang: 'en' }
+          ]
+        },
+        {
+          url: '/en/status',
+          links: [
+            { url: '/status', lang: 'zh-Hans' },
+            { url: '/en/status', lang: 'en' }
+          ]
+        }
+      ]
+      return [...filtered, ...staticPages]
+    }
+  },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' }],
     ['link', { rel: 'stylesheet', href: '/custom-app.css' }],
