@@ -1190,7 +1190,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 下载与安装
 
-有条目 `package_url` 时直接下载；否则通过 GitHub Contents API 在该插件仓库 **main 分支 `packages/` 目录**找 `{id}_{version}.zip`（条目无 `version` 时取 `{id}_*.zip` 中最高版本），不回退 GitHub Release。包下载经镜像 `https://gh.aivapp.cn/` 加速，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
+有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载经镜像 `https://gh.aivapp.cn/` 加速，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
 
 ### 上传到商店
 
