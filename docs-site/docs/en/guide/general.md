@@ -33,6 +33,10 @@ Caps how many subagents can run at the same time; beyond the limit you need to w
 
 When enabled, the reasoning card in an AI reply is expanded by default; when disabled it's collapsed by default and you can expand it manually as needed.
 
+**Show token throughput stats** (enabled by default)
+
+Controls whether the `1.4s · 36 t/s` line below each reply is shown. When enabled, the first-token latency and average generation speed are shown at the end of a reply; when disabled the line is hidden for a cleaner view. This only affects display — the stats are still recorded, and the speed line reappears on history messages once you turn it back on.
+
 **Delete chat history of external workspaces** (disabled by default)
 
 Controls how chat history is handled when you remove an external local workspace added via "Add external workspace". When enabled, removing an external local workspace also deletes its sessions and messages; when disabled, only the association is removed and the chat history is kept, so re-adding the same directory later still shows the history.
@@ -48,6 +52,10 @@ Controls whether a model's reasoning (thinking) cards are expanded by default. W
 **Enter key sends message** (disabled by default)
 
 When enabled, the Enter key on the soft keyboard becomes a send key — one tap sends the message; when disabled, Enter inserts a newline and the send button sends the message. For multi-line input, keeping it disabled is recommended.
+
+**Paste images directly** (disabled by default)
+
+Controls what happens after you paste an image from the clipboard. When disabled, the pasted image is first saved into the current workspace attachment directory, then a "Send to current chat" sheet opens for you to confirm the preview, and only after confirming does it become a pending attachment; when enabled, the confirmation is skipped and the pasted image shows up as a pending attachment right away. Pasting plain text is unaffected.
 
 ## Network
 

@@ -224,6 +224,8 @@
     <string name="settings_startup_session_recent_desc">Open the most recently updated session</string>
     <string name="settings_auto_expand_reasoning">Auto-expand reasoning</string>
     <string name="settings_auto_expand_reasoning_desc">Expand reasoning cards by default; turn off to expand manually</string>
+    <string name="settings_show_turn_speed_stats">Show token throughput stats</string>
+    <string name="settings_show_turn_speed_stats_desc">Show first-token latency and average speed below replies</string>
     <string name="mode_build">Build</string>
     <string name="mode_plan">Plan</string>
     <string name="mode_auto">Auto</string>
@@ -256,6 +258,8 @@
     <string name="settings_general_input">Input</string>
     <string name="settings_enter_to_send">Enter key sends message</string>
     <string name="settings_enter_to_send_desc">When off, Enter inserts a newline and you send with the button</string>
+    <string name="settings_paste_image_direct_upload">Paste images directly</string>
+    <string name="settings_paste_image_direct_upload_desc">When on, pasting a clipboard image is added as an attachment without confirmation</string>
     <string name="settings_compaction_threshold">Auto-compaction threshold</string>
     <string name="settings_compaction_threshold_desc">Compact context once it reaches this share of the window</string>
     <string name="settings_percent_value">%1$d%%</string>
@@ -1370,6 +1374,15 @@
     <string name="chat_export_sessions_done">Exported %1$d sessions</string>
     <string name="chat_export_sessions_failed">Batch export failed</string>
     <string name="chat_export_session_failed">Export failed</string>
+    <string name="chat_export_session_done_path">Session exported: [%1$s](%1$s)\n\n[Open in another app](share:%1$s)</string>
+    <string name="chat_export_share_chooser">Open exported session with</string>
+    <string name="chat_export_share_failed">Share failed: file not readable</string>
+    <string name="chat_export_session_failed_reason">Export failed: %1$s</string>
+    <string name="chat_export_workspace_not_ready">Export failed: workspace is not ready yet. Try again in a moment.</string>
+    <string name="chat_paste_image_action">Paste image</string>
+    <string name="chat_paste_image_sheet_title">Send to current chat</string>
+    <string name="chat_paste_image_send">Send</string>
+    <string name="chat_paste_image_failed">Failed to read clipboard image</string>
 
     <!-- Session Management (settings secondary page) -->
     <string name="settings_session_management_title">Session Management</string>
@@ -3104,6 +3117,7 @@
     <string name="plugin_tts_description">Reads AI replies aloud. Turning it off hides the read-aloud entry and related buttons.</string>
     <string name="plugin_scheduler_name">Scheduled Tasks</string>
     <string name="plugin_scheduler_description">Runs instructions on a schedule or at a set time. Turning it off hides the entry and stops triggers; saved tasks stay.</string>
+    <string name="scheduler_disabled_hint">Scheduled tasks are off. Turn them back on in Plugins settings.</string>
     <string name="memory_disabled_error">Memory is off. Turn on Memory in Settings to retry.</string>
     <!-- Header memory chip -->
     <string name="memory_chip_label">Mem %1$d%%</string>

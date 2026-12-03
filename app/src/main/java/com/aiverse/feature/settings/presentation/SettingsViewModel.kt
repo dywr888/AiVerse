@@ -770,8 +770,14 @@ class SettingsViewModel @Inject constructor(
     private val _enterToSend = MutableStateFlow(false)
     val enterToSend: StateFlow<Boolean> = _enterToSend.asStateFlow()
 
+    private val _pasteImageDirectUpload = MutableStateFlow(false)
+    val pasteImageDirectUpload: StateFlow<Boolean> = _pasteImageDirectUpload.asStateFlow()
+
     private val _autoExpandReasoning = MutableStateFlow(false)
     val autoExpandReasoning: StateFlow<Boolean> = _autoExpandReasoning.asStateFlow()
+
+    private val _showTurnSpeedStats = MutableStateFlow(true)
+    val showTurnSpeedStats: StateFlow<Boolean> = _showTurnSpeedStats.asStateFlow()
 
     private val _compactionThresholdPercent = MutableStateFlow(85)
     val compactionThresholdPercent: StateFlow<Int> = _compactionThresholdPercent.asStateFlow()
@@ -1301,8 +1307,20 @@ class SettingsViewModel @Inject constructor(
             }
 
             launch {
+                generalSettingsRepository.pasteImageDirectUploadFlow.collectLatest {
+                    _pasteImageDirectUpload.value = it
+                }
+            }
+
+            launch {
                 generalSettingsRepository.autoExpandReasoningFlow.collectLatest {
                     _autoExpandReasoning.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.showTurnSpeedStatsFlow.collectLatest {
+                    _showTurnSpeedStats.value = it
                 }
             }
 
@@ -3080,10 +3098,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** 粘贴剪贴板图片是否直接加入待发送附件（不弹预览确认）。 */
+    fun setPasteImageDirectUpload(enabled: Boolean) {
+        viewModelScope.launch {
+            generalSettingsRepository.setPasteImageDirectUpload(enabled)
+        }
+    }
+
     /** 思考卡片是否默认展开正文。 */
     fun setAutoExpandReasoning(enabled: Boolean) {
         viewModelScope.launch {
             generalSettingsRepository.setAutoExpandReasoning(enabled)
+        }
+    }
+
+    /** 回复下方是否显示令牌吞吐量统计。 */
+    fun setShowTurnSpeedStats(enabled: Boolean) {
+        viewModelScope.launch {
+            generalSettingsRepository.setShowTurnSpeedStats(enabled)
         }
     }
 

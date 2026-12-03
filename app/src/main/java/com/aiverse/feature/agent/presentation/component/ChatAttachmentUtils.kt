@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.presentation.component
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -168,6 +169,46 @@ private fun pickedFileToastPath(context: Context, path: String): String =
 
 internal fun emptyWorkspaceMessage(context: Context): String =
     context.getString(R.string.chat_select_workspace_first)
+
+internal fun clipboardImageFailedMessage(context: Context): String =
+    context.getString(R.string.chat_paste_image_failed)
+
+/**
+ * 取剪贴板里的图片 Uri。纯文本 / 纯文件剪贴板返回空列表。
+ *
+ * 判定以每个 item 的实际 MIME 为准，不先看 [android.content.ClipDescription]：
+ * 不少 ROM 复制图片时描述里只声明 `text/uri-list` 或全量通配，若先按描述一票否决，
+ * 用户点了「粘贴图片」会静默无反应。描述只用作 getType 取不到时的兜底。
+ */
+internal fun clipboardImageUris(context: Context, clipboard: ClipboardManager): List<Uri> {
+    val clip = clipboard.primaryClip ?: return emptyList()
+    if (clip.itemCount == 0) return emptyList()
+    val description = clipboard.primaryClipDescription ?: clip.description
+    val descriptionSaysImage = description?.hasMimeType("image/*") == true
+    return (0 until clip.itemCount).mapNotNull { index ->
+        val uri = clip.getItemAt(index).uri ?: return@mapNotNull null
+        val resolved = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        when {
+            resolved != null -> uri.takeIf { resolved.startsWith("image/") }
+            // 取不到 MIME 时：描述声明了图片，或拿不到描述，都先放行交给下游按图片处理。
+            else -> uri.takeIf { descriptionSaysImage || description == null }
+        }
+    }
+}
+
+/**
+ * 清理粘贴落盘但用户取消发送的文件：容器侧与宿主临时副本都要删。
+ * 远程 SSH 模式下两份都存在（容器文件 + 本地下载的临时副本），只删一边会留垃圾。
+ */
+internal suspend fun cleanupUploadedFile(
+    fileAccess: FileAccessProvider,
+    uploaded: UploadedWorkspaceFile
+) {
+    withContext(Dispatchers.IO) {
+        runCatching { fileAccess.delete(uploaded.containerPath) }
+        runCatching { File(uploaded.localPath).delete() }
+    }
+}
 
 internal fun unreadableFileMessage(context: Context): String =
     context.getString(R.string.chat_read_file_failed)

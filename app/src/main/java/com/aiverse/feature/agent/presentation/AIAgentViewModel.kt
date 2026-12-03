@@ -3596,8 +3596,18 @@ class AIAgentViewModel @Inject constructor(
         return fileMentionRepository.match(files, query)
     }
 
-    /** 暴露给 UI：输入框 `/` 菜单展示的命令列表（内置命令 + 已启用技能）。 */
-    val slashCommands: StateFlow<List<SlashCommand>> get() = slashCommandRegistry.commands
+    /**
+     * 暴露给 UI：输入框 `/` 菜单展示的命令列表（内置命令 + 已启用技能）。
+     *
+     * 定时任务插件关闭时移除 `/schedule`，与发送侧门控保持一致（#429）。
+     */
+    val slashCommands: StateFlow<List<SlashCommand>> =
+        combine(
+            slashCommandRegistry.commands,
+            schedulerToggleRepository.enabledFlow
+        ) { commands, schedulerEnabled ->
+            SlashCommandRegistry.filterByBuiltinToggles(commands, schedulerEnabled)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 重新扫描技能并刷新命令菜单；进入 `/` 菜单时调用，反映技能的增删改。 */
     fun refreshSlashCommands() {
@@ -3758,6 +3768,12 @@ class AIAgentViewModel @Inject constructor(
     override fun manageScheduledTask(rawArgs: String) {
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
+            // 插件关闭时统一门控：放在最外层一次性覆盖 list/create/enable/disable/
+            // delete/logs/export/import/tag 全部子命令，避免各分支遗漏（#429）。
+            if (!schedulerToggleRepository.isEnabled()) {
+                persistScheduleNotice(sid, context.getString(R.string.scheduler_disabled_hint))
+                return@launch
+            }
             val tokens = rawArgs.trim().split("\\s+".toRegex())
             when (tokens.firstOrNull()?.lowercase().orEmpty()) {
                 "", "list" -> persistScheduleNotice(sid, formatScheduledTasks())
@@ -3830,23 +3846,39 @@ class AIAgentViewModel @Inject constructor(
     override fun exportCurrentSession() {
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
+            val ws = _currentWorkspace.value
+            // 工作区未就绪时 File("") 会落到进程 CWD，把导出写到用户找不到的地方；
+            // 直接拦下并提示，避免「点了没反应」或写错位置。
+            if (ws.isBlank()) {
+                messagePersistenceUseCase.persist(
+                    sid,
+                    MessageRole.ASSISTANT,
+                    context.getString(R.string.chat_export_workspace_not_ready),
+                    isContextExcluded = true
+                )
+                return@launch
+            }
             runCatching {
                 val history = messagePersistenceUseCase.buildHistory(sid, "")
                 val session = sessionUseCase.getSessionById(sid)
                 val title = session?.title?.takeIf { it.isNotBlank() } ?: sid.take(8)
                 val markdown = buildSessionMarkdown(title, history)
-                val ws = _currentWorkspace.value
                 val dir = java.io.File(ws, ".aiverse/export")
                 dir.mkdirs()
                 val file = java.io.File(dir, "session-${sid.take(8)}.md")
                 file.writeText(markdown, Charsets.UTF_8)
-                val notice = "会话已导出：${file.name}\n位置：${file.absolutePath}"
+                // 相对工作区路径：渲染成可点击链接后，点击可落到内置编辑器打开该 md。
+                val relativePath = ".aiverse/export/${file.name}"
+                val notice = context.getString(R.string.chat_export_session_done_path, relativePath)
                 messagePersistenceUseCase.persist(sid, MessageRole.ASSISTANT, notice, isContextExcluded = true)
             }.onFailure { e ->
                 messagePersistenceUseCase.persist(
                     sid,
                     MessageRole.ASSISTANT,
-                    "导出失败：${e.message ?: "未知错误"}",
+                    context.getString(
+                        R.string.chat_export_session_failed_reason,
+                        e.message ?: context.getString(R.string.common_error_unknown)
+                    ),
                     isContextExcluded = true
                 )
             }
@@ -3897,10 +3929,6 @@ class AIAgentViewModel @Inject constructor(
     }
 
     private suspend fun createScheduledTask(sid: String, body: String) {
-        if (!schedulerToggleRepository.isEnabled()) {
-            persistScheduleNotice(sid, "定时任务已关闭，无法创建新任务。可在插件设置中重新开启。")
-            return
-        }
         val segments = body.split("|").map { it.trim() }
         if (segments.size < 3) {
             persistScheduleNotice(sid, "用法：/schedule create <名称> | <触发表达式> | <执行指令>")

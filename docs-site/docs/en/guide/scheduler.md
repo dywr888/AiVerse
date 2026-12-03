@@ -46,6 +46,8 @@ Any other free-form description is kept as-is and marked as a natural-language t
 
 `create` takes three pipe-separated parts: name, trigger expression, instruction.
 
+Once the scheduled tasks plugin is turned off, `/schedule` no longer shows up in the `/` menu, and sending it manually reports that scheduled tasks are off.
+
 ### Settings page
 
 "Settings → Scheduled Tasks" gives a visual list: create, enable/disable, delete, open task details and execution history — no commands needed.

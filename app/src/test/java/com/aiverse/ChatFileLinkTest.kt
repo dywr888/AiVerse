@@ -65,6 +65,13 @@ class ChatFileLinkTest {
         assertEquals("main.py", asChatFilePath("main.py"))
     }
 
+    @Test
+    fun export_session_path_stays_file_path() {
+        // /export 导出的会话文件：相对工作区路径，必须能点进内置编辑器。
+        assertEquals(".aiverse/export/session-abcd1234.md", asChatFilePath(".aiverse/export/session-abcd1234.md"))
+        assertEquals(".aiverse/export/session-abcd1234.md" to 0, splitPathAndLine(".aiverse/export/session-abcd1234.md"))
+    }
+
     // ---------- splitPathAndLine ----------
 
     @Test

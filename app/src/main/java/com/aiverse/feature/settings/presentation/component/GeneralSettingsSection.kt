@@ -56,6 +56,8 @@ internal fun GeneralSettingsSection(
     onSetMaxNetworkRetries: (Int) -> Unit,
     enterToSend: Boolean,
     onToggleEnterToSend: (Boolean) -> Unit,
+    pasteImageDirectUpload: Boolean,
+    onTogglePasteImageDirectUpload: (Boolean) -> Unit,
     autoExpandReasoning: Boolean,
     onToggleAutoExpandReasoning: (Boolean) -> Unit,
     compactionThresholdPercent: Int,
@@ -73,7 +75,9 @@ internal fun GeneralSettingsSection(
     mcpRequestTimeoutSec: Int,
     onSetMcpRequestTimeoutSec: (Int) -> Unit,
     mcpLazyTools: Boolean,
-    onToggleMcpLazyTools: (Boolean) -> Unit
+    onToggleMcpLazyTools: (Boolean) -> Unit,
+    showTurnSpeedStats: Boolean,
+    onToggleShowTurnSpeedStats: (Boolean) -> Unit
 ) {
     var showStartupSessionSheet by remember { mutableStateOf(false) }
     var editingFirstByteTimeout by remember { mutableStateOf(false) }
@@ -152,6 +156,18 @@ internal fun GeneralSettingsSection(
             SettingsDivider()
             SettingsRow(
                 icon = null,
+                title = stringResource(R.string.settings_show_turn_speed_stats),
+                subtitle = stringResource(R.string.settings_show_turn_speed_stats_desc),
+                trailing = {
+                    AppSwitch(
+                        checked = showTurnSpeedStats,
+                        onCheckedChange = onToggleShowTurnSpeedStats
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
                 title = stringResource(R.string.settings_delete_external_workspace_sessions),
                 subtitle = stringResource(R.string.settings_delete_external_workspace_sessions_desc),
                 trailing = {
@@ -173,6 +189,18 @@ internal fun GeneralSettingsSection(
                     AppSwitch(
                         checked = enterToSend,
                         onCheckedChange = onToggleEnterToSend
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
+                title = stringResource(R.string.settings_paste_image_direct_upload),
+                subtitle = stringResource(R.string.settings_paste_image_direct_upload_desc),
+                trailing = {
+                    AppSwitch(
+                        checked = pasteImageDirectUpload,
+                        onCheckedChange = onTogglePasteImageDirectUpload
                     )
                 }
             )

@@ -1132,10 +1132,51 @@ fun AppNavigation(
                 // 聊天区内覆盖 LocalUriHandler：Markdown 链接点击默认经此 handler 派发。
                 // 文件路径类链接（无 scheme 或 file://）拦下来跳编辑器，其余（http/https 等）仍走系统浏览器。
                 val defaultUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-                val fileUriHandler = remember(defaultUriHandler, expanded) {
-                    FileAwareUriHandler(defaultUriHandler) { filePath, line ->
-                        openPathByType(filePath, line, false)
+                // 导出产物的「分享」链接走系统分享面板；文件先取到宿主本地再交 FileProvider 授权。
+                val shareExport = androidx.compose.ui.platform.LocalContext.current
+                val fileShareExport = com.aiverse.core.ui.rememberFileShareExport()
+                val shareFileByPath: (String) -> Unit = { path ->
+                    scope.launch {
+                        val ok = runCatching {
+                            val local = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                agentViewModel.fileAccess.copyToLocal(path)
+                            }
+                            local to (local.name.substringAfterLast('.', "").lowercase())
+                        }.getOrNull()
+                        if (ok == null) {
+                            Toast.makeText(
+                                shareExport,
+                                shareExport.getString(R.string.chat_export_share_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            val (file, ext) = ok
+                            val mime = if (ext == "md" || ext == "markdown") "text/markdown" else "application/octet-stream"
+                            fileShareExport.shareFile(
+                                file = file,
+                                mimeType = mime,
+                                chooserTitle = shareExport.getString(R.string.chat_export_share_chooser),
+                                onResult = { success ->
+                                    if (!success) {
+                                        Toast.makeText(
+                                            shareExport,
+                                            shareExport.getString(R.string.chat_export_share_failed),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            )
+                        }
                     }
+                }
+                // 用 rememberUpdatedState 持有分享回调，避免 remember 闭包捕获陈旧 lambda。
+                val currentShareFile by androidx.compose.runtime.rememberUpdatedState(shareFileByPath)
+                val fileUriHandler = remember(defaultUriHandler, expanded) {
+                    FileAwareUriHandler(
+                        delegate = defaultUriHandler,
+                        onOpenFile = { filePath, line -> openPathByType(filePath, line, false) },
+                        onShareFile = { path -> currentShareFile(path) }
+                    )
                 }
                 val paneOpen = expanded && paneKind != WorkbenchPaneKind.NONE
                 // 拖动把手时要把位移像素换算成分栏比例，所以记下容器实测宽度与左栏宽度。
@@ -1756,13 +1797,23 @@ private fun toastFileOpFailed(context: android.content.Context, messageRes: Int)
  * 聊天区 Markdown 链接处理：把「容器文件路径」链接拦下来交给 [onOpenFile] 打开编辑器，
  * 其余（http/https/mailto 等网址）委托给系统默认 [delegate]（浏览器）。
  *
+ * 另外识别 `share:` 前缀（如 `share:.aiverse/export/session-x.md`）：交给 [onShareFile] 走系统分享面板，
+ * 供 /export 导出产物拉第三方应用打开；普通 md 链接没有这个前缀，仍进内置编辑器。
+ *
  * 约定：AI 用 `[显示文本](路径)` 输出可点击路径，路径可带 `:行号` 后缀（如 `~/workspace/a.kt:42`）。
  */
 private class FileAwareUriHandler(
     private val delegate: androidx.compose.ui.platform.UriHandler,
-    private val onOpenFile: (path: String, line: Int) -> Unit
+    private val onOpenFile: (path: String, line: Int) -> Unit,
+    private val onShareFile: (path: String) -> Unit = {}
 ) : androidx.compose.ui.platform.UriHandler {
     override fun openUri(uri: String) {
+        // 分享链接：`share:` 后接相对/容器路径，只由 /export 提示生成，不影响普通文件链接。
+        if (uri.startsWith(SHARE_LINK_SCHEME, ignoreCase = true)) {
+            val target = uri.substring(SHARE_LINK_SCHEME.length).trim()
+            if (target.isNotBlank()) onShareFile(splitPathAndLine(target).first)
+            return
+        }
         val filePath = asChatFilePath(uri)
         if (filePath == null) {
             delegate.openUri(normalizeBrowserUri(uri))
@@ -1772,6 +1823,9 @@ private class FileAwareUriHandler(
         onOpenFile(path, line)
     }
 }
+
+/** 导出提示里的「分享」链接前缀：与普通文件链接区分，避免所有 md 都变成分享。 */
+private const val SHARE_LINK_SCHEME = "share:"
 
 /** 带 `//` 的层级式 scheme：`http://`、`https://`、`file://`、`content://` 等。 */
 private val HIERARCHICAL_SCHEME = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://")
