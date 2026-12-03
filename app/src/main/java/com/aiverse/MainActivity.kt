@@ -921,6 +921,7 @@ fun AppNavigation(
     val drawerBody: @Composable (Boolean) -> Unit = { animationsEnabled ->
         val roleSwitcherViewModel: RoleSwitcherViewModel = hiltViewModel()
         val drawerRoles by roleSwitcherViewModel.sheetRoles.collectAsStateWithLifecycle()
+        val workspaces by workspaceViewModel.workspaces.collectAsStateWithLifecycle()
         val drawerRoleId = sessions.firstOrNull { it.id == currentSessionId }?.roleId
         val drawerRole = remember(drawerRoles, drawerRoleId) {
             roleSwitcherViewModel.resolveCurrentRole(drawerRoleId, drawerRoles)
@@ -1007,7 +1008,8 @@ fun AppNavigation(
                     onResult(info)
                 }
             },
-            workspaceName = currentWorkspace?.name.orEmpty(),
+            workspaceName = currentWorkspace?.displayLabel.orEmpty(),
+            workspaces = workspaces,
             currentRole = drawerRole,
             onOpenRoleSwitcher = { roleSwitcherSignal++ },
             onAddLocalFolder = { uri ->
