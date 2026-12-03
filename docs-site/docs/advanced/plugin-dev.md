@@ -1191,7 +1191,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 下载与安装
 
-有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载经镜像 `https://gh.aivapp.cn/` 加速，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
+有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载按插件商店设置的镜像前缀加速，默认 CDN 节点，失败依次回退备用节点与直连；镜像地址留空则直连，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
 
 ### 上传到商店
 
@@ -1272,7 +1272,7 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 
 | 内容 | 地址 |
 | --- | --- |
-| 商店索引（JSON，含每个插件的 `id` / `version` / `package_url`） | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`（国内可用前缀 `https://gh.aivapp.cn/`） |
+| 商店索引（JSON，含每个插件的 `id` / `version` / `package_url`） | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`（国内可在插件商店的镜像设置里配置 CDN 前缀） |
 | 已打包的插件压缩包 | 仓库 `packages/` 目录，如 `aiverse.dev-tools_1.1.1.zip` |
 | 插件图标 | 仓库 `icons/` 目录 |
 
@@ -1280,11 +1280,11 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 
 ```bash
 # 1. 取索引，挑一个和目标功能接近的插件
-curl -L https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
+curl -L https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
 
 # 2. 下载并解压到开发目录（以 dev-tools 为例），目录名随意
 mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin
-curl -L -o pkg.zip https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
+curl -L -o pkg.zip https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
 unzip -o pkg.zip && rm pkg.zip
 
 # 3. 改 plugin.json 里的 id / name / version（id 必须与原插件不同），再按需改 main.js 与页面

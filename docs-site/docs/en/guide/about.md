@@ -43,7 +43,7 @@ The in-app update package download **always tries three addresses in a fixed ord
 
 It tries gitcode first; if the download fails (network error, or a mismatched file size or sha256), it switches to the direct connection automatically, and only if that fails too does it use the v6 mirror; the download is reported as failed only when all three addresses fail. So a single source being unavailable won't deadlock the update — it just takes a bit longer.
 
-The "Download mirror source" setting on the settings page is only for configuring a custom acceleration prefix (with presets for the gh-proxy CDN, preferred nodes, and direct GitHub, supporting the `{url}` placeholder syntax — fill it in and tap "Save"); the in-app update package download currently **does not use** this setting and always tries in the fixed order above.
+The "Download mirror source" setting on the settings page is only for configuring a custom acceleration prefix (with presets for the gh-proxy CDN, preferred nodes, and direct GitHub, supporting the `{url}` placeholder syntax — fill it in and tap "Save"). It is separate from the in-app update package download: updates always follow the fixed order above and are unaffected by it, while the plugin store's "Download mirror" setting uses the CDN by default, falling back to a backup mirror then direct access, and can be changed or left blank for direct access.
 
 ## Other Entries
 

@@ -456,7 +456,8 @@
     <string name="plugins_source_delete_confirm_title">删除插件源</string>
     <string name="plugins_source_delete_confirm_message">确定删除「%1$s」吗？该来源的插件将不再出现在商店里。</string>
     <string name="plugins_store_mirror_label">镜像加速地址</string>
-    <string name="plugins_store_mirror_hint">用于加速 GitHub 上的索引与插件包下载，留空则直连。</string>
+    <string name="plugins_store_mirror_placeholder">https://cdn.gh-proxy.org/https://github.com/</string>
+    <string name="plugins_store_mirror_hint">留空则直连 GitHub；默认走 CDN，失败自动回退备用节点与直连</string>
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
     <string name="plugins_permissions_section">权限</string>
     <string name="plugins_shizuku_section">Shizuku</string>
@@ -575,6 +576,7 @@
     <string name="plugins_store_error_invalid">索引内容无效，已拒绝加载。</string>
     <string name="plugins_store_error_no_release">未找到可安装的插件版本。</string>
     <string name="plugins_store_error_download">插件包下载失败，请稍后重试。</string>
+    <string name="plugins_store_error_poor_network">网络不佳，请检查网络或更换镜像节点</string>
     <string name="plugins_store_error_preview">插件包无法读取，安装已取消。</string>
     <string name="plugins_store_install">安装</string>
     <string name="plugins_store_update">更新</string>

@@ -93,6 +93,8 @@ data class PluginStoreUiState(
     val updatesByPluginId: Map<String, PluginStoreItem> = emptyMap(),
     val error: PluginStoreError? = null,
     val installingPluginId: String? = null,
+    /** 当前安装/下载的字节进度百分比（0–100），供按钮内进度条与数字展示。 */
+    val installProgress: Int = 0,
     /** 正在为分享而下载/准备插件包的插件 id；非空时分享按钮转圈并禁用，防重复点击。 */
     val sharingPluginId: String? = null,
     val preview: PluginStorePreview? = null,
@@ -276,11 +278,14 @@ class PluginStoreViewModel @Inject constructor(
     fun install(item: PluginStoreItem) {
         if (!item.compatible) return
         if (_state.value.installingPluginId != null) return
-        _state.update { it.copy(installingPluginId = item.plugin.id, error = null) }
+        _state.update { it.copy(installingPluginId = item.plugin.id, installProgress = 0, error = null) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val asset = client.resolveRelease(item.plugin)
-                val packageFile = client.download(asset)
+                val packageFile = client.download(asset) { downloaded, total ->
+                    val p = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+                    _state.update { it.copy(installProgress = p) }
+                }
                 val result = packageFile.file.inputStream().use { manager.preview(it) }
                 when (result) {
                     is PluginPreviewResult.Ready -> {
@@ -295,6 +300,7 @@ class PluginStoreViewModel @Inject constructor(
                             _state.update {
                                 it.copy(
                                     installingPluginId = null,
+                                    installProgress = 0,
                                     error = PluginStoreError(
                                         code = PluginStoreErrorCode.PREVIEW_FAILED,
                                         pluginError = consistencyError(preview, item, manifestVersion),
@@ -308,6 +314,7 @@ class PluginStoreViewModel @Inject constructor(
                         _state.update {
                             it.copy(
                                 installingPluginId = null,
+                                installProgress = 0,
                                 preview = PluginStorePreview(
                                     preview = preview,
                                     origin = PluginInstallOrigin(
@@ -328,6 +335,7 @@ class PluginStoreViewModel @Inject constructor(
                     is PluginPreviewResult.Failed -> _state.update {
                         it.copy(
                             installingPluginId = null,
+                            installProgress = 0,
                             error = PluginStoreError(
                                 code = PluginStoreErrorCode.PREVIEW_FAILED,
                                 pluginError = result.errors.firstOrNull(),
@@ -340,6 +348,7 @@ class PluginStoreViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         installingPluginId = null,
+                        installProgress = 0,
                         error = PluginStoreError(
                             code = PluginStoreErrorCode.NO_COMPATIBLE_RELEASE,
                             detail = e.message,
@@ -352,6 +361,7 @@ class PluginStoreViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         installingPluginId = null,
+                        installProgress = 0,
                         error = PluginStoreError(
                             code = PluginStoreErrorCode.DOWNLOAD_FAILED,
                             detail = e.message,
