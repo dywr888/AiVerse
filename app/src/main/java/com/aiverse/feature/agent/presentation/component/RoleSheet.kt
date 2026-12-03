@@ -37,6 +37,7 @@ import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.core.ui.RoleAvatar
 import com.aiverse.feature.agent.domain.model.Role
+import com.aiverse.feature.workspace.domain.model.Workspace
 
 /**
  * 角色切换底部抽屉（issue #110）：列出默认角色 + 所有启用角色，
@@ -44,6 +45,7 @@ import com.aiverse.feature.agent.domain.model.Role
  *
  * @param roles 候选角色（默认角色置顶，见 [com.aiverse.feature.agent.presentation.RoleSwitcherViewModel.sheetRoles]）。
  * @param currentSessionRoleId 当前会话绑定的原始 roleId（null = 默认角色），用于高亮。
+ * @param workspaces 工作区列表，用于把角色绑定的 workspaceId 解析为别名（显示名）。
  * @param onSelectRole 点击某角色：目标角色 id 或 null（切回默认）。
  * @param onManageRoles 「管理角色」跳设置页角色管理。
  * @param onDismiss 关闭抽屉。
@@ -53,6 +55,7 @@ import com.aiverse.feature.agent.domain.model.Role
 internal fun RoleSheet(
     roles: List<Role>,
     currentSessionRoleId: String?,
+    workspaces: List<Workspace> = emptyList(),
     onSelectRole: (Role) -> Unit,
     onManageRoles: () -> Unit,
     onDismiss: () -> Unit
@@ -118,9 +121,13 @@ internal fun RoleSheet(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(roles, key = { it.id }) { role ->
+                        val boundWorkspaceLabel = role.workspaceId?.let { id ->
+                            workspaces.firstOrNull { it.name == id }?.displayLabel
+                        }
                         RoleSheetRow(
                             role = role,
                             selected = role.id == (currentSessionRoleId ?: Role.DEFAULT_ROLE_ID),
+                            workspaceLabel = boundWorkspaceLabel,
                             onClick = { onSelectRole(role) }
                         )
                     }
@@ -130,11 +137,12 @@ internal fun RoleSheet(
     }
 }
 
-/** 角色列表行：头像 + 名称 + 简述；当前绑定项高亮并在右侧勾选。 */
+/** 角色列表行：头像 + 名称 + 绑定工作区别名；当前绑定项高亮并在右侧勾选。 */
 @Composable
 private fun RoleSheetRow(
     role: Role,
     selected: Boolean,
+    workspaceLabel: String?,
     onClick: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
@@ -162,9 +170,9 @@ private fun RoleSheetRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (role.description.isNotBlank()) {
+                if (!workspaceLabel.isNullOrBlank()) {
                     Text(
-                        text = role.description,
+                        text = stringResource(R.string.role_switch_bound, workspaceLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
