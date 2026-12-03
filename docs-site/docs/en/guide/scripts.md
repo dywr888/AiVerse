@@ -81,6 +81,7 @@ author.plugin-name_version.zip
 4. Tap "Install" (or "Update" if an older version is installed); the host downloads the package, runs the same install preview, and the plugin appears in "Installed".
 
 - "Official" is decided by whether the author is on the official allowlist, not by a tag.
+- Each entry shows the plugin's own icon on the left: an image URL from the index if present, otherwise the icon matching its built-in icon name, and a generic package icon when neither exists; if the image cannot be fetched, it falls back to the built-in icon.
 - "Incompatible" means the entry's minimum app version is higher than the current one; it cannot be installed.
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
 - Packages are hosted on GitHub and downloaded through a mirror; the index itself is fetched directly.
@@ -89,7 +90,7 @@ author.plugin-name_version.zip
 
 | Item | Notes |
 | --- | --- |
-| Third-party plugin sources | One `index.json` URL per line; the official index is always kept and listed first |
+| Third-party plugin sources | Open it to add or remove third-party index URLs (multiple allowed); removal asks for confirmation; the official index is always kept first and cannot be removed |
 | Mirror URL | Speeds up GitHub package downloads; empty means direct; must start with `http://` or `https://` or it is ignored |
 | Developer sideloading | See option 3 |
 

@@ -85,6 +85,8 @@ import com.aiverse.core.ui.rememberListSelectionState
 import com.aiverse.core.ui.selectionListBottomContentPadding
 import com.aiverse.core.ui.SwipeToDeleteRow
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
+import com.aiverse.feature.plugins.data.index.PluginIndexSource
+import com.aiverse.feature.plugins.data.index.PluginSourceError
 import com.aiverse.feature.plugins.domain.BuiltinCapability
 import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.newmodel.PluginContent
@@ -115,6 +117,7 @@ import compose.icons.feathericons.Cloud
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Github
+import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Monitor
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Search
@@ -1506,9 +1509,12 @@ internal fun ContentRow(icon: ImageVector, title: String, description: String, a
 internal fun PluginSettingsSheet(
     devMode: Boolean,
     devRootPath: String,
-    indexSourceText: String,
+    sources: List<PluginIndexSource>,
+    sourceError: PluginSourceError?,
     downloadMirror: String,
-    onSetIndexSourceText: (String) -> Unit,
+    onAddSource: (String) -> Unit,
+    onRemoveSource: (String) -> Unit,
+    onClearSourceError: () -> Unit,
     onSetDownloadMirror: (String) -> Unit,
     onSetDevMode: (Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -1534,9 +1540,12 @@ internal fun PluginSettingsSheet(
                 modifier = Modifier.padding(vertical = Spacing.md)
             )
             PluginIndexSettingsSection(
-                indexSourceText = indexSourceText,
+                sources = sources,
+                sourceError = sourceError,
                 downloadMirror = downloadMirror,
-                onSetIndexSourceText = onSetIndexSourceText,
+                onAddSource = onAddSource,
+                onRemoveSource = onRemoveSource,
+                onClearSourceError = onClearSourceError,
                 onSetDownloadMirror = onSetDownloadMirror
             )
             // 两张设置卡之间留出更明显的间隙（原 md 偏小，视觉上贴在一起）。
@@ -1550,30 +1559,36 @@ internal fun PluginSettingsSheet(
     }
 }
 
+/**
+ * 索引与镜像设置卡：源入口行点开 [PluginSourceSheet] 管理列表，镜像地址仍在卡内直接编辑。
+ *
+ * 源从原来的多行文本框改成独立弹层后，本卡只保留一行入口与源数量摘要，避免弹层套弹层的高度失控。
+ */
 @Composable
 private fun PluginIndexSettingsSection(
-    indexSourceText: String,
+    sources: List<PluginIndexSource>,
+    sourceError: PluginSourceError?,
     downloadMirror: String,
-    onSetIndexSourceText: (String) -> Unit,
+    onAddSource: (String) -> Unit,
+    onRemoveSource: (String) -> Unit,
+    onClearSourceError: () -> Unit,
     onSetDownloadMirror: (String) -> Unit
 ) {
+    var showSources by rememberSaveable { mutableStateOf(false) }
     SettingsGroup {
+        SettingsRow(
+            icon = FeatherIcons.Globe,
+            title = stringResource(R.string.plugins_store_sources_label),
+            subtitle = stringResource(R.string.plugins_source_count, sources.size),
+            onClick = { showSources = true }
+        )
+        SettingsDivider()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            AppTextField(
-                value = indexSourceText,
-                onValueChange = onSetIndexSourceText,
-                label = stringResource(R.string.plugins_store_sources_label),
-                placeholder = "https://example.com/index.json",
-                supportingText = { Text(stringResource(R.string.plugins_store_sources_hint)) },
-                singleLine = false,
-                maxLines = 6,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-            )
             val mirrorInvalid = downloadMirror.isNotBlank() &&
                 !downloadMirror.trim().let { it.startsWith("http://") || it.startsWith("https://") }
             AppTextField(
@@ -1593,6 +1608,17 @@ private fun PluginIndexSettingsSection(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
             )
         }
+    }
+
+    if (showSources) {
+        PluginSourceSheet(
+            sources = sources,
+            error = sourceError,
+            onAddSource = onAddSource,
+            onRemoveSource = onRemoveSource,
+            onClearError = onClearSourceError,
+            onDismiss = { showSources = false }
+        )
     }
 }
 
