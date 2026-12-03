@@ -1531,6 +1531,9 @@ class AgentRunManager @Inject constructor(
                     }
                     is AgentEvent.Failed -> {
                         setRequestQueueState(sessionId, null)
+                        // Issue #446：失败也是终态，与 Completed 一样清空重试/换 Key 提示，避免残留旧状态。
+                        setRetryState(sessionId, null)
+                        setKeySwitchState(sessionId, null)
                         failed = true
                         setCompacting(sessionId, false)
                         // Issue #237：能关联到触发失败的用户消息（userMsgId 已落库）时，把错误气泡挂到

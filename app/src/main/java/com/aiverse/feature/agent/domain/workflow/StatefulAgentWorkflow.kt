@@ -1132,13 +1132,21 @@ class StatefulAgentWorkflow @Inject constructor(
             }
         }
         
-        state.error?.let {
-            hookTerminalError = true
-            hookErrorCode = state.errorCode
-            send(AgentEvent.Failed(it, state.errorCode))
+        // Issue #446：终态事件必须唯一——有 error 只发 Failed，无 error 才发 Completed。
+        // 之前无论有没有错误都会再发 Completed，下游据此把失败通知/卡片翻转为已完成。
+        val terminal = terminalEvents(state.error, state.errorCode)
+        for (event in terminal) {
+            when (event) {
+                is AgentEvent.Failed -> {
+                    hookTerminalError = true
+                    hookErrorCode = event.reasonCode
+                }
+                AgentEvent.Completed -> Unit
+                else -> Unit
+            }
+            send(event)
         }
         hookMode = currentContext.mode.name
-        send(AgentEvent.Completed)
         hookCompleted = true
     }.onCompletion { cause ->
         if (!hookStarted || hookSessionId == null) return@onCompletion
@@ -1970,3 +1978,10 @@ internal fun appendPlanModeNotice(rawToolResult: String, notice: String): String
     val data = result.getValue("data").jsonPrimitive.content
     return JsonObject(result + ("data" to JsonPrimitive("$data\n\n${notice.trim()}"))).toString()
 }
+
+/**
+ * Issue #446：整条流程末尾只产生一个终态事件——有错误则 [AgentEvent.Failed]，否则 [AgentEvent.Completed]。
+ * 抽成纯函数供单测覆盖「双终态」回归：任何输入下两个终态事件总数恒为 1。
+ */
+internal fun terminalEvents(error: String?, errorCode: String?): List<AgentEvent> =
+    if (error != null) listOf(AgentEvent.Failed(error, errorCode)) else listOf(AgentEvent.Completed)
