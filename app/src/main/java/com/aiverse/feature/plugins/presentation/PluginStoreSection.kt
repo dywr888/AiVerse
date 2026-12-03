@@ -458,11 +458,12 @@ private fun StorePluginRow(item: PluginStoreItem, languageTag: String, onClick: 
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = FeatherIcons.Package,
-                    contentDescription = null,
+                PluginStoreIconContent(
+                    logo = item.plugin.logo,
+                    iconName = item.plugin.icon,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(t.scale(22))
+                    iconSize = t.scale(22),
+                    shape = RoundedCornerShape(Radius.sm)
                 )
             }
 
@@ -662,11 +663,12 @@ private fun StoreHeaderCard(item: PluginStoreItem, languageTag: String) {
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = FeatherIcons.Package,
-                        contentDescription = null,
+                    PluginStoreIconContent(
+                        logo = item.plugin.logo,
+                        iconName = item.plugin.icon,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(t.scale(26))
+                        iconSize = t.scale(26),
+                        shape = RoundedCornerShape(Radius.mdLarge)
                     )
                 }
                 Spacer(modifier = Modifier.width(Spacing.lg))

@@ -23,7 +23,10 @@ import com.aiverse.feature.plugins.data.PluginSshPermissionRepository
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 // TODO(P3a): PluginIndexSourceRepository 由 AiCode 的 data.index 提供；
 // AiVerse 已由 P3a 落地（data.index 目录已就绪），import 可直接解析。
+import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
+import com.aiverse.feature.plugins.data.index.PluginSourceError
+import com.aiverse.feature.plugins.data.index.PluginSourceException
 import com.aiverse.feature.plugins.domain.PluginManifestParser
 import com.aiverse.feature.plugins.domain.ManifestParseResult
 import com.aiverse.feature.plugins.domain.InstalledPlugin
@@ -318,15 +321,21 @@ class PluginsViewModel @Inject constructor(
     private val _devMode = MutableStateFlow(false)
     val devMode: StateFlow<Boolean> = _devMode.asStateFlow()
 
-    /** 插件设置里的索引仓库输入框内容，一行一个地址。 */
-    private val _indexSourceText = MutableStateFlow("")
-    val indexSourceText: StateFlow<String> = _indexSourceText.asStateFlow()
+    /**
+     * 插件设置里「第三方插件源」的完整列表：官方索引恒在首位，其后是用户添加的自定义来源。
+     * 增删走仓库，列表由 DataStore 回流，界面无需本地副本。
+     */
+    val indexSources: StateFlow<List<PluginIndexSource>> = indexSourceRepository.sources
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 来源增删的失败原因；界面映射成文案后调 [clearSourceError] 清掉。 */
+    private val _sourceError = MutableStateFlow<PluginSourceError?>(null)
+    val sourceError: StateFlow<PluginSourceError?> = _sourceError.asStateFlow()
 
     /** 插件设置里的镜像加速地址；只作用于 GitHub 托管的索引与插件包。 */
     private val _downloadMirror = MutableStateFlow("")
     val downloadMirror: StateFlow<String> = _downloadMirror.asStateFlow()
 
-    private var indexSourceSaveJob: Job? = null
     private var downloadMirrorSaveJob: Job? = null
 
     /** 开发者目录固定挂在容器 `~/.aiverse/plugin-dev`，每个子目录是一个插件项目。 */
@@ -358,10 +367,6 @@ class PluginsViewModel @Inject constructor(
                     _devProjects.value = emptyList()
                 }
             }
-        }
-        viewModelScope.launch {
-            val urls = indexSourceRepository.customIndexUrls.first()
-            if (_indexSourceText.value.isEmpty()) _indexSourceText.value = urls.joinToString("\n")
         }
         viewModelScope.launch {
             if (_downloadMirror.value.isEmpty()) {
@@ -503,14 +508,39 @@ class PluginsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { devSettingsRepository.setEnabled(enabled) }
     }
 
-    /** 索引仓库按输入行保存；停顿后再落盘，避免每个按键都写一次 DataStore。 */
-    fun setIndexSourceText(text: String) {
-        _indexSourceText.value = text
-        indexSourceSaveJob?.cancel()
-        indexSourceSaveJob = viewModelScope.launch(Dispatchers.IO) {
-            delay(SETTINGS_SAVE_DEBOUNCE_MS)
-            indexSourceRepository.setCustomSources(text.lines())
+    /**
+     * 追加一个自定义索引来源。
+     *
+     * 地址非法 / 重复时只把原因写进 [sourceError] 供界面提示，不弹窗也不落盘；
+     * 成功后清空错误，商店 ViewModel 监听到地址变化会自动重新拉取。
+     */
+    fun addIndexSource(url: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = indexSourceRepository.addSource(url)
+            _sourceError.value = result.exceptionOrNull()
+                ?.let { it as? PluginSourceException }
+                ?.error
+                ?: if (result.isFailure) PluginSourceError.INVALID_URL else null
+            if (result.isFailure) {
+                FileLogger.w(TAG, "添加插件源失败: ${result.exceptionOrNull()?.message}")
+            }
         }
+    }
+
+    /** 删除一个自定义索引来源；官方索引由仓库拒绝（[PluginSourceError.OFFICIAL_IMMUTABLE]）。 */
+    fun removeIndexSource(url: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = indexSourceRepository.removeSource(url)
+            _sourceError.value = (result.exceptionOrNull() as? PluginSourceException)?.error
+            if (result.isFailure) {
+                FileLogger.w(TAG, "删除插件源失败: ${result.exceptionOrNull()?.message}")
+            }
+        }
+    }
+
+    /** 关闭错误提示：界面改完输入或成功增删后调用。 */
+    fun clearSourceError() {
+        _sourceError.value = null
     }
 
     fun setDownloadMirror(text: String) {
@@ -524,10 +554,8 @@ class PluginsViewModel @Inject constructor(
 
     /** 关闭插件设置弹层时立即落盘，避免刚改完就切走而丢掉暂停写入。 */
     fun savePluginSettings() {
-        indexSourceSaveJob?.cancel()
         downloadMirrorSaveJob?.cancel()
         viewModelScope.launch(Dispatchers.IO) {
-            indexSourceRepository.setCustomSources(_indexSourceText.value.lines())
             storeSettingsRepository.setDownloadMirror(_downloadMirror.value)
         }
     }
