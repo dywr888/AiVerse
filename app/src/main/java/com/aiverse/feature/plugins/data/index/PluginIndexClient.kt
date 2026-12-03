@@ -99,13 +99,20 @@ class PluginIndexClient @Inject constructor(
     }
 
     /**
-     * 解析插件对应的插件包。
-     * 插件包统一放在商店仓库 main 分支的 `packages/` 目录，文件名 `{id}_{version}.zip`。
-     * version 为空时取 `packages/` 中 `{id}_*.zip` 的最高版本；有 version 时精确查找 `{id}_{version}.zip`。
-     * 不再回退 GitHub Release：`packages/` 目录不存在或没有目标文件时直接报错。
+     * 解析插件对应的插件包，按三层依次尝试，前一层命中就不再往下走：
+     *
+     * 1. **直链**（`package_url`）：商店直接把包托管在 raw 地址，跳过所有仓库查询。
+     * 2. **GitHub Releases**：AiCode 插件生态的约定——作者仓库没有 `packages/` 目录，
+     *    而是把包作为 release asset 发布，asset 名同样是 `{id}_{version}.zip`。
+     *    tag 格式各家不同（`plugin/{id}/{version}`、`v{version}`、`{version}` 都有），
+     *    因此**不解析 tag**，只按 asset 文件名匹配，三种格式天然都能命中。
+     * 3. **仓库 `packages/` 目录**：AiVerse 自有约定，文件名 `{id}_{version}.zip`。
+     *    version 为空时取最高版本；有 version 时精确查找。
+     *
+     * 三层都未命中时抛 [NoMatchingReleaseException]，由调用方映射为「未找到可安装的插件版本」。
      */
     suspend fun resolveRelease(plugin: PluginIndexPlugin): PluginReleaseAsset = withContext(Dispatchers.IO) {
-        // 商店直接托管包时按直链下载，跳过 Release 查找（不依赖作者仓库/改名跳转）。
+        // ① 商店直接托管包时按直链下载，不依赖作者仓库/改名跳转。
         plugin.packageUrl?.takeIf { it.isNotBlank() }?.let { direct ->
             return@withContext PluginReleaseAsset(
                 version = plugin.version.orEmpty(),
@@ -118,6 +125,68 @@ class PluginIndexClient @Inject constructor(
         val (owner, repo) = parseGitHubRepo(plugin.repository)
             ?: throw NoMatchingReleaseException("不是 GitHub 仓库: ${plugin.repository}")
         val expectedName = plugin.version?.let { assetName(plugin.id, it) }
+        // ② AiCode 生态：包在 GitHub Releases 的 asset 里。
+        resolveFromReleases(plugin, owner, repo, expectedName)?.let { return@withContext it }
+        // ③ AiVerse 约定：包在仓库 main 分支的 packages/ 目录。
+        resolveFromPackages(plugin, owner, repo, expectedName)
+    }
+
+    /**
+     * 从 GitHub Releases 的 asset 里找插件包（AiCode 插件生态的发布方式）。
+     *
+     * 一次拉 `per_page=100` 全量 release 在本地按 asset 名过滤，比逐个 release 查 assets
+     * 省掉 N 次请求；找不到返回 null，交给下一层 [resolveFromPackages] 继续尝试。
+     *
+     * 下载地址用 asset 自带的 `browser_download_url`，**不能自己拼**：AiCode 的 tag 含斜杠
+     * （`plugin/vue-language/1.0.0`），实际 URL 是多段路径，`rawUrl()` 那种单段拼接会拼错。
+     */
+    private fun resolveFromReleases(
+        plugin: PluginIndexPlugin,
+        owner: String,
+        repo: String,
+        expectedName: String?
+    ): PluginReleaseAsset? {
+        val releases = runCatching {
+            apiGet<List<GitHubRelease>>(
+                listOf(
+                    mirrorUrl("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"),
+                    "$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"
+                )
+            )
+        }.getOrNull() ?: return null
+        // 草稿 release 的 asset 对外不可下载，预先排除。
+        val assets = releases.asSequence()
+            .filterNot { it.draft }
+            .flatMap { it.assets.asSequence() }
+            .filter { it.name.endsWith(".zip") }
+            .toList()
+        if (assets.isEmpty()) return null
+        val matched = when {
+            expectedName != null -> assets.firstOrNull { it.name == expectedName }
+            else -> assets
+                .mapNotNull { asset ->
+                    val version = assetVersion(plugin.id, asset.name) ?: return@mapNotNull null
+                    asset to version
+                }
+                .maxByOrNull { SemVer.parse(it.second) ?: SemVer(0, 0, 0) }
+                ?.let { it.first }
+        } ?: return null
+        val version = expectedName?.let { plugin.version!! } ?: assetVersion(plugin.id, matched.name)!!
+        return PluginReleaseAsset(
+            version = version,
+            name = matched.name,
+            url = matched.browserDownloadUrl,
+            size = matched.size
+        )
+    }
+
+    /** 从仓库 main 分支的 `packages/` 目录找插件包（AiVerse 自有约定）。 */
+    private fun resolveFromPackages(
+        plugin: PluginIndexPlugin,
+        owner: String,
+        repo: String,
+        expectedName: String?
+    ): PluginReleaseAsset {
         val listing = apiGet<List<GitHubContent>>(
             listOf(
                 mirrorUrl("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH"),
@@ -136,7 +205,7 @@ class PluginIndexClient @Inject constructor(
                 ?.let { it.first }
         } ?: throw NoMatchingReleaseException("未找到插件包: ${expectedName ?: "${plugin.id}_*.zip"}")
         val version = expectedName?.let { plugin.version!! } ?: assetVersion(plugin.id, matched.name)!!
-        PluginReleaseAsset(
+        return PluginReleaseAsset(
             version = version,
             name = matched.name,
             url = rawUrl(owner, repo, matched.path),
@@ -299,6 +368,27 @@ class PluginIndexClient @Inject constructor(
         val size: Long = 0
     )
 
+    /**
+     * GitHub Release（只声明用得到的字段）。
+     *
+     * `draft` 必须显式读：草稿 release 的 asset 对外不可下载，混进候选会拿到 404。
+     * `prerelease` 不排除：AiCode 生态里有插件只在预发布里发包，排除反而找不到。
+     */
+    @Serializable
+    private data class GitHubRelease(
+        @SerialName("tag_name") val tagName: String = "",
+        val draft: Boolean = false,
+        val assets: List<GitHubAsset> = emptyList()
+    )
+
+    /** Release 里的 asset；`browser_download_url` 已含完整多段路径，直接拿来下载。 */
+    @Serializable
+    private data class GitHubAsset(
+        val name: String,
+        @SerialName("browser_download_url") val browserDownloadUrl: String,
+        val size: Long = 0
+    )
+
     private fun rawUrl(owner: String, repo: String, path: String): String =
         "$GITHUB_RAW/$owner/$repo/$DEFAULT_BRANCH/$path"
 
@@ -316,6 +406,9 @@ class PluginIndexClient @Inject constructor(
         const val GITHUB_MIRROR = "https://gh.aivapp.cn/"
         const val DEFAULT_BRANCH = "main"
         const val PACKAGES_DIR = "packages"
+
+        /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
+        const val MAX_RELEASES = 100
         const val MAX_INDEX_BYTES = 2L * 1024 * 1024
         const val MAX_ARCHIVE_BYTES = 16L * 1024 * 1024
     }
