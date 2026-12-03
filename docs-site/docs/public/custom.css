@@ -593,3 +593,30 @@ button:active, [role="button"]:active { transform: scale(.985); }
 .v-mobile-mask{position:absolute;inset:0;background:rgba(0,0,0,.42);}
 .v-mobile-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(86vw,340px);max-height:78vh;overflow-y:auto;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);border-radius:18px;padding:14px 16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.28);}
 body:has(.v-mobile-menu.open){overflow:hidden;}
+
+/* ---------- 窄屏溢出约束 + 代码块复制按钮可见（全站文档） ---------- */
+/* 正文兜底：不被内部宽内容撑出整页横向滚动 */
+.vp-doc { max-width: 100%; }
+
+/* 代码块：长行在块内横向滚动；容器约束在正文宽度内 */
+.vp-doc div[class*="language-"] { max-width: 100%; }
+.vp-doc div[class*="language-"] pre { max-width: 100%; }
+
+/* 窄屏取消代码块的左右负边距，使其与正文左右对齐，不再探出正文 */
+@media (max-width: 640px) {
+  .vp-doc div[class*="language-"] { margin-left: 0; margin-right: 0; }
+}
+
+/* 代码块右上角复制按钮：默认可见，悬停/聚焦加深（触摸设备无 hover 也能看到并点击） */
+.vp-doc div[class*="language-"] .copy { opacity: .78; }
+.vp-doc div[class*="language-"]:hover .copy,
+.vp-doc div[class*="language-"] .copy:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .vp-doc div[class*="language-"] .copy { opacity: .85; }
+}
+
+/* 宽表格：包裹层约束在正文内，表格在层内横向滚动；长链接/长命令允许断词换行 */
+.vp-table-wrap { display: block; max-width: 100%; }
+.vp-table-wrap > table { max-width: 100%; }
+.vp-doc td, .vp-doc th { overflow-wrap: break-word; word-break: break-word; }
+.vp-doc td code, .vp-doc th code { white-space: normal; }
