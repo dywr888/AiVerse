@@ -176,9 +176,9 @@ internal fun clipboardImageFailedMessage(context: Context): String =
 /**
  * 取剪贴板里的图片 Uri。纯文本 / 纯文件剪贴板返回空列表。
  *
- * 判定先看 [android.content.ClipDescription] 是否含 `image/*`：纯图片剪贴板通常没有 `text/*`，
+ * 判定先看 [android.content.ClipDescription] 是否含 image 通配类型：纯图片剪贴板通常没有文本类型，
  * 因此系统默认的「粘贴」菜单项压根不会出现（这正是 issue #432 里「粘贴图片没反应」的根因）。
- * 部分 provider 的 `getType` 返回 null，此时按描述里的 `image/*` 兜底放行，不因取不到 MIME 就丢掉图片。
+ * 部分 provider 的 `getType` 返回 null，此时按描述里的 image 通配类型兜底放行，不因取不到 MIME 就丢掉图片。
  */
 internal fun clipboardImageUris(context: Context, clipboard: ClipboardManager): List<Uri> {
     val clip = clipboard.primaryClip ?: return emptyList()
