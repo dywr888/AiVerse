@@ -950,7 +950,7 @@ export default defineConfig({
   sitemap: { hostname: 'https://www.aivapp.cn' },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' }],
-    ['link', { rel: 'stylesheet', href: '/custom.css?v=9' }],
+    ['link', { rel: 'stylesheet', href: '/custom-app.css' }],
     ['script', { src: '/site-enhance2.js' }]
   ],
   locales: siteData.locales,
