@@ -1014,6 +1014,7 @@
     <string name="chat_attachment_max">Up to %1$s attachments at once</string>
     <string name="chat_attachment_uploaded">%1$s attachments uploaded</string>
     <string name="chat_attachment_uploaded_partial">%1$s attachments uploaded, some were not added</string>
+    <string name="chat_attachment_duplicate">This attachment is already in the list; duplicates skipped</string>
     <string name="chat_image_too_large">Image exceeds %1$s, please compress and retry</string>
     <string name="chat_attachment_uploading">Uploading %1$d files…</string>
     <string name="plugin_update_banner_text">%1$d plugin(s) can be updated</string>

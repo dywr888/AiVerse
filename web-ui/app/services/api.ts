@@ -12,6 +12,16 @@ import type {
 
 const TOKEN_KEY = "aiverse-token";
 
+/** 后端 SSE 事件（StreamingEventDto 平铺字段，无 data 信封）。 */
+export interface StreamEvent {
+  type: string;
+  content?: string;
+  reasoning?: string;
+  settled?: boolean;
+  message?: string;
+  data?: unknown;
+}
+
 export function getToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -147,7 +157,7 @@ export async function deleteFavorite(id: string): Promise<void> {
 /** SSE 订阅会话流式事件。返回取消函数。 */
 export function subscribeSessionStream(
   sessionId: string,
-  onEvent: (event: { type: string; data?: unknown }) => void,
+  onEvent: (event: StreamEvent) => void,
   onError: (error: Error) => void,
 ): () => void {
   const controller = new AbortController();
