@@ -8,25 +8,33 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 
 ## Contents
 
-1. [Overview: the numbers](#overview-the-numbers)
-2. [Package layout and install limits](#package-layout-and-install-limits)
-3. [plugin.json fields](#plugin-json-fields)
-4. [Contribution types](#contribution-types)
-5. [The nine array contributions](#the-nine-array-contributions)
-6. [The five authorization declarations](#the-five-authorization-declarations)
-7. [styleTokens and configPage](#styletokens-and-configpage)
-8. [runtime: the process protocol](#runtime-the-process-protocol)
-9. [Process-side host.\* methods (87)](#process-side-host-methods-87)
-10. [Page bridge (91 branches)](#page-bridge-91-branches)
-11. [Slots and entry rendering](#slots-and-entry-rendering)
-12. [hooks: 18 events](#hooks-18-events)
-13. [Delegated tool execution](#delegated-tool-execution)
-14. [Session source protocol](#session-source-protocol)
-15. [Packaging, install, sideloading and dependencies](#packaging-install-sideloading-and-dependencies)
-16. [Store, index and updates](#store-index-and-updates)
-17. [Build toolchain and SDK](#build-toolchain-and-sdk)
-18. [Sample plugins](#sample-plugins)
-19. [Troubleshooting](#troubleshooting)
+**Getting started & delivery**
+
+- [Overview: the numbers](#overview-the-numbers)
+- [Package layout and install limits](#package-layout-and-install-limits)
+- [Packaging, install, sideloading and dependencies](#packaging-install-sideloading-and-dependencies)
+- [Store, index and updates](#store-index-and-updates)
+- [Build toolchain and SDK](#build-toolchain-and-sdk)
+- [Sample plugins](#sample-plugins)
+- [Troubleshooting](#troubleshooting)
+
+**Manifest & declarations**
+
+- [plugin.json fields](#plugin-json-fields)
+- [Contribution types](#contribution-types)
+- [The nine array contributions](#the-nine-array-contributions)
+- [The five authorization declarations](#the-five-authorization-declarations)
+- [styleTokens and configPage](#styletokens-and-configpage)
+
+**Runtime & interfaces**
+
+- [runtime: the process protocol](#runtime-the-process-protocol)
+- [Process-side host.\* methods (87)](#process-side-host-methods-87)
+- [Page bridge (91 branches)](#page-bridge-91-branches)
+- [Slots and entry rendering](#slots-and-entry-rendering)
+- [hooks: 18 events](#hooks-18-events)
+- [Delegated tool execution](#delegated-tool-execution)
+- [Session source protocol](#session-source-protocol)
 
 ---
 
