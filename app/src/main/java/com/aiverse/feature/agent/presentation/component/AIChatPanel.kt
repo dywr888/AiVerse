@@ -1,6 +1,8 @@
 package com.aiverse.feature.agent.presentation.component
 
 import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import com.aiverse.feature.agent.domain.command.SlashNavTarget
 import android.content.Intent
 import android.net.Uri
@@ -1045,10 +1047,22 @@ fun AIChatPanel(
     val reasoningOverrideSnapshot = reasoningExpansionOverrides.toMap()
     // 「思考自动展开」偏好：没有手动展开/收起记录的思考卡片默认展开。
     val autoExpandReasoning by viewModel.autoExpandReasoning.collectAsStateWithLifecycle()
+    // 「显示令牌吞吐量统计」偏好：只影响气泡下方速度串的渲染，不参与计算与落库。
+    val showTurnSpeedStats by
+        (settingsViewModel?.showTurnSpeedStats?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
     // 正在执行的工具 id 集合：只让集合内容参与 remember key，避免实时输出逐字刷新导致整表重建。
     val runningToolIds by remember { derivedStateOf { runningTool.mapTo(HashSet()) { it.messageId } } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // 「粘贴图片直接上传」偏好（issue #432）：关闭时落盘后弹预览确认抽屉，开启时直接进待发送附件。
+    val pasteImageDirectUpload =
+        settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: false
+    val clipboardManager = remember(context) {
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    }
+    // 粘贴已落盘但尚未确认发送的图片；抽屉关闭且未发送时由 onPasteDismiss 清理。
+    var pendingPaste by remember { mutableStateOf<List<UploadedWorkspaceFile>>(emptyList()) }
+    var showPasteSheet by remember { mutableStateOf(false) }
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     // 聊天页插件槽位：顶栏「···」菜单与空态建议区；提示条在输入框上方单独挂载。
@@ -1489,6 +1503,31 @@ fun AIChatPanel(
         }
     }
 
+    /**
+     * 逐个把 uri 落盘到工作区附件目录，返回（成功列表，失败消息列表）。
+     * 不弹任何提示、不写待发送列表：由调用方决定后续（选图直接入附件、粘贴图片先预览确认）。
+     */
+    suspend fun uploadUrisToWorkspace(
+        uris: List<Uri>,
+        images: Boolean
+    ): Pair<List<UploadedWorkspaceFile>, List<String>> {
+        val uploaded = mutableListOf<UploadedWorkspaceFile>()
+        val failures = mutableListOf<String>()
+        uploadingCount = uris.size
+        try {
+            uris.forEach { uri ->
+                runCatching {
+                    copyUriToWorkspace(context, uri, viewModel.fileAccess, includeImageData = images)
+                }.onSuccess { uploaded += it }.onFailure { error ->
+                    failures += (error.message ?: uploadFallbackError(context))
+                }
+            }
+        } finally {
+            uploadingCount = 0
+        }
+        return uploaded to failures
+    }
+
     fun handlePickedAttachments(uris: List<Uri>, images: Boolean) {
         if (uris.isEmpty()) return
         if (projectRoot.isBlank()) {
@@ -1501,23 +1540,9 @@ fun AIChatPanel(
         }
         val selected = selectedAttachments(uris, pendingAttachments.size)
         scope.launch {
-            var successCount = 0
-            val failures = mutableListOf<String>()
-            uploadingCount = selected.size
-            try {
-                selected.forEach { uri ->
-                    runCatching {
-                        copyUriToWorkspace(context, uri, viewModel.fileAccess, includeImageData = images)
-                    }.onSuccess { uploaded ->
-                        viewModel.addPendingAttachment(uploaded.toPendingAttachment())
-                        successCount += 1
-                    }.onFailure { error ->
-                        failures += (error.message ?: uploadFallbackError(context))
-                    }
-                }
-            } finally {
-                uploadingCount = 0
-            }
+            val (uploaded, failures) = uploadUrisToWorkspace(selected, images)
+            uploaded.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
+            val successCount = uploaded.size
             // 结果提示：全失败展示首个错误；有文件被上限截断或上传失败时用 partial 文案；全成功用 success 文案。
             val skipped = uris.size - selected.size
             when {
@@ -1529,6 +1554,68 @@ fun AIChatPanel(
                     Toast.makeText(context, uploadSuccessMessage(context, successCount), Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /**
+     * 粘贴剪贴板图片（issue #432）：两个入口（长按菜单「粘贴图片」/ 输入框聚焦时剪贴板变化）共用。
+     *
+     * 非图片剪贴板直接忽略，不干扰系统默认的文本粘贴；落盘成功后按偏好分两路：
+     * 「粘贴图片直接上传」开启时直接进待发送附件，关闭时弹预览确认抽屉。
+     */
+    fun handleClipboardImagePaste() {
+        val manager = clipboardManager ?: return
+        val uris = clipboardImageUris(context, manager)
+        if (uris.isEmpty()) {
+            // 声明了 image/* 却拿不到可用 Uri（部分 provider 不给 uri）：提示读取失败；
+            // 纯文本 / 纯文件剪贴板静默返回，不干扰系统默认的文本粘贴。
+            if (manager.primaryClipDescription?.hasMimeType("image/*") == true) {
+                Toast.makeText(context, clipboardImageFailedMessage(context), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        if (projectRoot.isBlank()) {
+            Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!hasAttachmentSlots(pendingAttachments.size)) {
+            Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = selectedAttachments(uris, pendingAttachments.size)
+        scope.launch {
+            val (uploaded, failures) = uploadUrisToWorkspace(selected, images = true)
+            failures.forEach { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            if (uploaded.isEmpty()) return@launch
+            if (pasteImageDirectUpload) {
+                uploaded.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
+                Toast.makeText(context, uploadSuccessMessage(context, uploaded.size), Toast.LENGTH_SHORT).show()
+            } else {
+                // 重复粘贴时上一轮未确认的文件会没人管：先收下旧列表再清，避免落盘文件泄漏。
+                val stale = pendingPaste
+                pendingPaste = uploaded
+                showPasteSheet = true
+                stale.forEach { cleanupUploadedFile(viewModel.fileAccess, it) }
+            }
+        }
+    }
+
+    /** 关闭粘贴确认抽屉：未发送，落盘文件全部清理（容器侧 + 宿主副本）。 */
+    fun dismissPasteSheet() {
+        showPasteSheet = false
+        val toClean = pendingPaste
+        pendingPaste = emptyList()
+        if (toClean.isEmpty()) return
+        scope.launch {
+            toClean.forEach { cleanupUploadedFile(viewModel.fileAccess, it) }
+        }
+    }
+
+    /** 确认发送：先把文件移交给待发送附件，再清空待确认列表（清空后不会被清理逻辑误删）。 */
+    fun confirmPasteSheet() {
+        val toSend = pendingPaste
+        pendingPaste = emptyList()
+        showPasteSheet = false
+        toSend.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
     }
 
     // 导出已安装应用为附件：单 APK 直传，含分包先打 .apks(zip)。落盘后与其它附件一样进入待发送列表。
@@ -2090,7 +2177,7 @@ fun AIChatPanel(
                     reasoningDurationMs = reasoningDurations[message.id],
                     taskDurationMs = taskDurations[message.id],
                     turnUsage = turnUsages[message.id],
-                    turnSpeed = turnSpeeds[message.id],
+                    turnSpeed = if (showTurnSpeedStats) turnSpeeds[message.id] else null,
                     entryDelayMs = messageEntryDelays[message.id]
                 )
                 // Issue #55/#237：失败错误落在对应消息下方（仅分块末块渲染一次），随消息流滚动；
@@ -2694,6 +2781,8 @@ fun AIChatPanel(
                 onUndoOptimize = { viewModel.undoOptimize() },
                 onOpenOptimizeModelSettings = onOpenOptimizeModelSettings,
                 onOpenInEditor = onOpenInEditor,
+                // 粘贴剪贴板图片（issue #432）：长按菜单与输入框聚焦时的剪贴板变化都走同一处理。
+                onClipboardImagePasted = { handleClipboardImagePaste() },
                 // 主页模型弹层的「测试」按钮：直接复用设置页的连通性测试链路，状态由弹层自己持有。
                 onRunModelTest = settingsViewModel?.let { svm -> { p, m -> svm.runModelTest(p, m) } },
                 inputBarPrefs = inputBarPrefs,
@@ -2891,6 +2980,17 @@ fun AIChatPanel(
                     scope.launch { openSentAttachment(context, attachment, viewModel.fileAccess) }
                 },
                 onDismiss = { attachmentSheet = null }
+            )
+        }
+        // 粘贴图片确认抽屉（issue #432）：与其它抽屉同层挂载，不占 Scaffold 布局尺寸。
+        if (showPasteSheet) {
+            PasteImageConfirmSheet(
+                files = pendingPaste,
+                onDismiss = { dismissPasteSheet() },
+                onSend = { confirmPasteSheet() },
+                onPreview = { uploaded ->
+                    imageViewerState.show(uploaded.toPendingAttachment().toViewerRequest())
+                }
             )
         }
         ImageViewerHost(state = imageViewerState, load = chatImageLoad, peek = motionAwarePeek(viewModel.fileAccess))

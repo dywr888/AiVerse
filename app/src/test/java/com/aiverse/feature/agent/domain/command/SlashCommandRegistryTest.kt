@@ -136,6 +136,33 @@ class SlashCommandRegistryTest {
         assertNull(registry.resolve("/"))
     }
 
+    // ---- 内置能力开关过滤 ----
+
+    @Test
+    fun filterByBuiltinToggles_schedulerOff_removesSchedule() {
+        val commands = listOf(
+            SlashCommand(ScheduleCommandHandler.NAME, "定时任务", SlashCommandKind.ACTION, acceptsArgs = true),
+            SlashCommand("usage", "用量", SlashCommandKind.ACTION),
+            SlashCommand("pdf-report", "生成 PDF", SlashCommandKind.SKILL, acceptsArgs = true)
+        )
+
+        val filtered = SlashCommandRegistry.filterByBuiltinToggles(commands, schedulerEnabled = false)
+
+        assertEquals(listOf("usage", "pdf-report"), filtered.map { it.name })
+    }
+
+    @Test
+    fun filterByBuiltinToggles_schedulerOn_keepsAll() {
+        val commands = listOf(
+            SlashCommand(ScheduleCommandHandler.NAME, "定时任务", SlashCommandKind.ACTION, acceptsArgs = true),
+            SlashCommand("usage", "用量", SlashCommandKind.ACTION)
+        )
+
+        val filtered = SlashCommandRegistry.filterByBuiltinToggles(commands, schedulerEnabled = true)
+
+        assertEquals(commands, filtered)
+    }
+
     // ---- 技能提示词 ----
 
     @Test

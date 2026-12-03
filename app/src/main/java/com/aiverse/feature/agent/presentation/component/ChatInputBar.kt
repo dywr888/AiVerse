@@ -1,6 +1,8 @@
 package com.aiverse.feature.agent.presentation.component
 
 import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,12 +55,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -162,6 +169,9 @@ import kotlinx.coroutines.launch
 private const val INPUT_FIELD_MIN_HEIGHT_BASE_DP = 36
 private const val INPUT_FIELD_MAX_HEIGHT_BASE_DP = 140
 
+/** 长按菜单里「粘贴图片」项的稳定 key（issue #432）：同一菜单内唯一即可。 */
+private const val PASTE_IMAGE_CONTEXT_MENU_KEY = "paste_image"
+
 /**
  * 输入框快捷栏的一个可开关项插槽：供可见按钮渲染与溢出菜单（图标+文字）复用。
  *
@@ -258,6 +268,9 @@ internal fun ChatInputBar(
     onOpenMcp: () -> Unit = {},
     /** 待发送附件「应用内预览」：打开编辑器并直接进预览模式（容器路径）。 */
     onOpenInEditor: (String) -> Unit = {},
+    /** 粘贴剪贴板图片（issue #432）：长按菜单「粘贴图片」与输入框聚焦时剪贴板变化都走这里，
+     *  由宿主判定是否真是图片（非图片直接忽略，不干扰默认文本粘贴）。 */
+    onClipboardImagePasted: () -> Unit = {},
     /** 主页模型弹层的连通性测试：null（无设置页 ViewModel 的宿主）时弹层不显示测试按钮。 */
     onRunModelTest: (suspend (AIProviderConfig, String) -> ModelTestResult)? = null,
     /** 输入框快捷栏可开关项快照。 */
@@ -272,6 +285,25 @@ internal fun ChatInputBar(
     val canSend = hasContent
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showFullScreenInput by remember { mutableStateOf(false) }
+    // 粘贴剪贴板图片（issue #432）：长按菜单项文字在组合期先取好，菜单 lambda 不是 Composable 作用域。
+    val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
+    // 输入框是否聚焦：兜底的剪贴板监听只在聚焦时注册，避免在后台乱弹抽屉。
+    var hasInputFocus by remember { mutableStateOf(false) }
+    val inputContext = LocalContext.current
+    val clipboardManager = remember(inputContext) {
+        inputContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    }
+    // 监听器只在 focus / manager 变化时重建，用 rememberUpdatedState 保证回调不捕获陈旧 lambda。
+    val currentOnClipboardImagePasted by rememberUpdatedState(onClipboardImagePasted)
+    DisposableEffect(clipboardManager, hasInputFocus) {
+        if (clipboardManager == null || !hasInputFocus) return@DisposableEffect onDispose { }
+        // 兜底入口：覆盖直接粘贴 / Ctrl+V 的肌肉记忆；是否真为图片由宿主判定。
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            currentOnClipboardImagePasted()
+        }
+        clipboardManager.addPrimaryClipChangedListener(listener)
+        onDispose { clipboardManager.removePrimaryClipChangedListener(listener) }
+    }
     // TextField 的 String 重载在整串替换时会保留旧 selection 下标（点快捷命令补全时光标会停在中间），
     // 这里自持 TextFieldValue：外部改值时把光标移到末尾。
     var inputFieldValue by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
@@ -646,7 +678,15 @@ internal fun ChatInputBar(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = inputFieldMinHeight, max = inputFieldMaxHeight),
+                            .heightIn(min = inputFieldMinHeight, max = inputFieldMaxHeight)
+                            .onFocusChanged { hasInputFocus = it.isFocused }
+                            // 长按菜单入口（主）：纯图片剪贴板不含 text/*，系统默认「粘贴」项压根不出现，
+                            // 这里补一个自定义项把图片落盘成附件。
+                            .appendTextContextMenuComponents {
+                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
+                                    onClipboardImagePasted()
+                                }
+                            },
                         placeholder = {
                             Text(
                                 stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
@@ -1226,6 +1266,7 @@ internal fun ChatInputBar(
             value = value,
             onValueChange = onValueChange,
             placeholder = stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
+            onClipboardImagePasted = onClipboardImagePasted,
             onDismiss = { showFullScreenInput = false }
         )
     }
@@ -1240,6 +1281,7 @@ private fun FullScreenInputDialog(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    onClipboardImagePasted: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -1267,6 +1309,8 @@ private fun FullScreenInputDialog(
         val focusRequester = remember { FocusRequester() }
         // 打开即聚焦，键盘不停，可以接着往下写。
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        // 全屏输入与底部输入框保持一致的「粘贴图片」入口；菜单项文字在组合期取好。
+        val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
 
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -1305,7 +1349,12 @@ private fun FullScreenInputDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .appendTextContextMenuComponents {
+                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
+                                onClipboardImagePasted()
+                            }
+                        },
                     placeholder = {
                         Text(
                             placeholder,

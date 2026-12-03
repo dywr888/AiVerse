@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.presentation.component
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -168,6 +169,41 @@ private fun pickedFileToastPath(context: Context, path: String): String =
 
 internal fun emptyWorkspaceMessage(context: Context): String =
     context.getString(R.string.chat_select_workspace_first)
+
+internal fun clipboardImageFailedMessage(context: Context): String =
+    context.getString(R.string.chat_paste_image_failed)
+
+/**
+ * 取剪贴板里的图片 Uri。纯文本 / 纯文件剪贴板返回空列表。
+ *
+ * 判定先看 [android.content.ClipDescription] 是否含 `image/*`：纯图片剪贴板通常没有 `text/*`，
+ * 因此系统默认的「粘贴」菜单项压根不会出现（这正是 issue #432 里「粘贴图片没反应」的根因）。
+ * 部分 provider 的 `getType` 返回 null，此时按描述里的 `image/*` 兜底放行，不因取不到 MIME 就丢掉图片。
+ */
+internal fun clipboardImageUris(context: Context, clipboard: ClipboardManager): List<Uri> {
+    val clip = clipboard.primaryClip ?: return emptyList()
+    val description = clipboard.primaryClipDescription ?: clip.description ?: return emptyList()
+    if (!description.hasMimeType("image/*")) return emptyList()
+    return (0 until clip.itemCount).mapNotNull { index ->
+        val uri = clip.getItemAt(index).uri ?: return@mapNotNull null
+        val resolved = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        uri.takeIf { resolved == null || resolved.startsWith("image/") }
+    }
+}
+
+/**
+ * 清理粘贴落盘但用户取消发送的文件：容器侧与宿主临时副本都要删。
+ * 远程 SSH 模式下两份都存在（容器文件 + 本地下载的临时副本），只删一边会留垃圾。
+ */
+internal suspend fun cleanupUploadedFile(
+    fileAccess: FileAccessProvider,
+    uploaded: UploadedWorkspaceFile
+) {
+    withContext(Dispatchers.IO) {
+        runCatching { fileAccess.delete(uploaded.containerPath) }
+        runCatching { File(uploaded.localPath).delete() }
+    }
+}
 
 internal fun unreadableFileMessage(context: Context): String =
     context.getString(R.string.chat_read_file_failed)

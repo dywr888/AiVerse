@@ -78,6 +78,19 @@ class SlashCommandRegistry @Inject constructor(
          */
         fun buildSkillPrompt(skill: Skill, args: String): String =
             substituteArguments(skill.instructions, args)
+
+        /**
+         * 按内置能力开关过滤菜单：定时任务关闭时移除 `/schedule`（其 list/create 等子命令
+         * 是该命令的参数，随根命令一起消失），其余命令原样保留。
+         * 纯函数，便于单测；开关状态由调用方（ViewModel）提供。
+         */
+        fun filterByBuiltinToggles(
+            commands: List<SlashCommand>,
+            schedulerEnabled: Boolean
+        ): List<SlashCommand> {
+            if (schedulerEnabled) return commands
+            return commands.filterNot { it.name.equals(ScheduleCommandHandler.NAME, ignoreCase = true) }
+        }
     }
 
     private fun buildCommands(): List<SlashCommand> = buildList {
