@@ -261,7 +261,10 @@ class WorkspaceRepository @Inject constructor(
     private suspend fun ensureCurrentReachable() {
         val current = _current.value ?: return
         val matched = _workspaces.value.firstOrNull { it.name == current.name }
-        if (matched != null && matched.available) return
+        if (matched != null && matched.available) {
+            if (matched != current) _current.value = matched
+            return
+        }
         var fallback = _workspaces.value.firstOrNull { it.available }
         if (fallback == null && isLocal()) {
             fallback = createLocalFallbackWorkspace()

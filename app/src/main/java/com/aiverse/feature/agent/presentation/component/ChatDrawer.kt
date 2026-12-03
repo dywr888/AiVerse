@@ -161,6 +161,7 @@ import com.aiverse.feature.workspace.domain.FileEntry
 import com.aiverse.feature.workspace.domain.RemoteServerPaths
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import com.aiverse.feature.workspace.domain.isValidFileEntryName
+import com.aiverse.feature.workspace.domain.model.Workspace
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.core.ui.containerOsLogo
@@ -275,6 +276,8 @@ fun ChatDrawerContent(
     onCancelPasteOverwrite: () -> Unit,
     onClearClipboard: () -> Unit,
     workspaceName: String = "",
+    /** 工作区列表：用于角色入口按 workspaceId 解析别名显示名。 */
+    workspaces: List<Workspace> = emptyList(),
     /** 当前会话绑定角色（已解析；null 表示默认角色未解析）。 */
     currentRole: Role? = null,
     /** 侧栏角色入口点击：打开角色切换抽屉。 */
@@ -632,6 +635,7 @@ fun ChatDrawerContent(
             // 角色入口与收藏同一张卡片、同一种行样式，不再单独占一个分组框。
             DrawerRoleRow(
                 role = currentRole,
+                workspaces = workspaces,
                 onClick = onOpenRoleSwitcher
             )
             SettingsDivider()
@@ -3065,9 +3069,11 @@ private fun sessionGroupLabel(groupKey: String, anchorSession: ChatSession): Str
 @Composable
 private fun DrawerRoleRow(
     role: Role?,
+    workspaces: List<Workspace>,
     onClick: () -> Unit
 ) {
-    val workspaceName = role?.workspaceId.orEmpty()
+    val workspaceId = role?.workspaceId.orEmpty()
+    val workspaceName = workspaces.firstOrNull { it.name == workspaceId }?.displayLabel ?: workspaceId
     SettingsRow(
         title = role?.name ?: stringResource(R.string.chat_role_default),
         subtitle = if (workspaceName.isBlank()) {
