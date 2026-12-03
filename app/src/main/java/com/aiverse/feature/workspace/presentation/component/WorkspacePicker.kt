@@ -183,7 +183,11 @@ internal fun WorkspaceSelectionHost(
     hasRunningSessions: () -> Boolean,
     onSwitchConfirmed: () -> Unit,
     /** 非空时点选工作区仅回调此绑定逻辑并关闭面板，不切换全局工作区、不弹运行会话确认（角色编辑页用）。 */
-    onWorkspaceSelected: ((Workspace) -> Unit)? = null
+    onWorkspaceSelected: ((Workspace) -> Unit)? = null,
+    /** 绑定语境下需要高亮的工作区名；为空时高亮全局当前工作区（角色编辑页传角色绑定项）。 */
+    highlightName: String? = null,
+    /** 绑定语境下再次点击已绑定项时回调，用于取消绑定、恢复跟随当前工作区。 */
+    onUnbind: (() -> Unit)? = null
 ) {
     val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
     val current by viewModel.current.collectAsStateWithLifecycle()
@@ -199,7 +203,12 @@ internal fun WorkspaceSelectionHost(
     fun select(ws: Workspace) {
         val onBind = onWorkspaceSelected
         if (onBind != null) {
-            onBind(ws)
+            // 再次点击当前已绑定项 → 取消绑定；否则绑定到该工作区。
+            if (highlightName != null && ws.name == highlightName) {
+                onUnbind?.invoke()
+            } else {
+                onBind(ws)
+            }
             onDismiss()
             return
         }
@@ -252,7 +261,7 @@ internal fun WorkspaceSelectionHost(
     if (visible) {
         WorkspaceSheet(
             workspaces = workspaces,
-            current = current,
+            selectedName = highlightName ?: current?.name,
             isLocalMode = isLocalMode,
             onAddExternal = {
                 if (externalWarningDismissed) folderLauncher.launch(null)
@@ -341,7 +350,7 @@ internal fun WorkspaceSelectionHost(
 @Composable
 private fun WorkspaceSheet(
     workspaces: List<Workspace>,
-    current: Workspace?,
+    selectedName: String?,
     isLocalMode: Boolean,
     onAddExternal: () -> Unit,
     onSelect: (Workspace) -> Unit,
@@ -410,7 +419,7 @@ private fun WorkspaceSheet(
                     items(workspaces, key = { it.name }) { ws ->
                         WorkspaceRow(
                             workspace = ws,
-                            selected = ws.name == current?.name,
+                            selected = ws.name == selectedName,
                             canDelete = workspaces.size > 1,
                             onClick = { onSelect(ws) },
                             onRename = { pendingRename = ws },
