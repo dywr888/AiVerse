@@ -27,8 +27,10 @@ Existing older conversations each keep their original role and are unaffected.
 In the role edit page you can assign a "bound workspace" to a role. When bound, new conversations created with that role selected are automatically placed in the corresponding workspace, achieving a "switch role = switch environment" isolation experience (similar to qwenpaw's workspace mechanism).
 
 -   **Not Bound**: Default behavior; new conversations follow the currently selected workspace.
--   **Bound Workspace**: When a new conversation is created with this role selected, it is automatically placed in the role's bound workspace; the session management page's bucketing and filtering work automatically.
+-   **Bound Workspace**: A recommendation only; new conversations still start in the current workspace and are no longer pulled into the bound one. The dropdown in the role editor selects the binding, and the session management page's bucketing and filtering work automatically.
 -   **Compatibility**: Old data (workspaceId = null) is fully compatible with unchanged behavior; backup export and import both preserve this field.
+
+In the role edit page, the "Bound Workspace" dropdown is only for choosing which workspace to bind (or "None"); it does not contain a create entry. Creating and managing workspaces is done uniformly through the "Manage workspaces" panel below (create, rename, delete, and add external directories). In the role editing context, tapping a workspace in that panel only binds it to the current role and does not switch the global current workspace; tapping from other entries (such as the chat top bar) still switches the global workspace as before.
 
 Once a workspace is bound, conversations are bucketed by workspace. For how to view and filter conversations by workspace, see [Session Management](/en/guide/sessions). The role detail page and the role entry in the sidebar also show the current binding; when unbound, they show "Follow current workspace". When a bound workspace is deleted, all roles automatically drop that binding and fall back to following the current workspace; the role editor no longer shows the deleted workspace.
 
