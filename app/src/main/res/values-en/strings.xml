@@ -41,6 +41,12 @@
     <string name="tool_vision_empty_response">The vision model returned no analysis.</string>
     <string name="tool_vision_default_single">Describe the key information in the image, including legible text, elements, and layout. Note anything unclear.</string>
     <string name="tool_vision_default_multiple">Describe the key information in each of these %1$d images in order, then compare their similarities and differences. Note anything unclear.</string>
+    <string name="vision_no_provider">No AI provider is configured. Add and select one in Settings.</string>
+    <string name="vision_provider_deleted">The vision provider has been deleted. Please select a vision model again.</string>
+    <string name="vision_provider_disabled">Vision provider "%1$s" is disabled. Enable it in Settings.</string>
+    <string name="vision_provider_no_key">Vision provider "%1$s" has no API Key filled in.</string>
+    <string name="vision_keys_cooling_down">All API Keys of "%1$s" are cooling down. Please try again later.</string>
+    <string name="vision_all_keys_failed">All %2$d API Keys of "%1$s" failed: %3$s</string>
     <string name="tool_mcp_stdio_added">Added local MCP server %2$s (%1$s). The configuration takes effect in the next session; install any required runtime separately.</string>
     <string name="tool_mcp_invalid_name">MCP server names may contain only ASCII letters, digits, underscores, and hyphens. Current value: %1$s.</string>
     <string name="tool_skill_description">Manage skills (SKILL.md): supports create, edit, delete, disable and list. Changes take effect in the next session; skill names may contain only ASCII letters, digits, underscores and hyphens.</string>

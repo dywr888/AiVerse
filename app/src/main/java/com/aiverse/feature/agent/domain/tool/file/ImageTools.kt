@@ -17,11 +17,14 @@ import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.provider.AIProvider
 import com.aiverse.feature.agent.domain.provider.AIResponse
+import com.aiverse.feature.agent.domain.provider.AllKeysFailedException
 import com.aiverse.feature.agent.domain.provider.AnthropicAdapter
 import com.aiverse.feature.agent.domain.provider.fixedTemperature
 import com.aiverse.feature.agent.domain.provider.GeminiAdapter
+import com.aiverse.feature.agent.domain.provider.KeySwitchOutcome
 import com.aiverse.feature.agent.domain.provider.OpenAIAdapter
 import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
+import com.aiverse.feature.agent.domain.provider.isKeySwitchFailure
 import com.aiverse.feature.agent.domain.provider.toReasoningCapability
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.AbstractContextualTool
@@ -29,9 +32,11 @@ import com.aiverse.feature.agent.domain.tool.ParameterType
 import com.aiverse.feature.agent.domain.tool.ToolCapability
 import com.aiverse.feature.agent.domain.tool.ToolParameter
 import com.aiverse.feature.agent.domain.tool.ToolResult
+import com.aiverse.feature.plugins.runtime.PluginProviderIds
 import com.aiverse.feature.settings.data.remote.ModelMetadataService
 import com.aiverse.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
+import com.aiverse.feature.settings.data.repository.ProviderKeyRotator
 import com.aiverse.feature.settings.data.repository.VisionModelSettingsRepository
 import com.aiverse.feature.settings.domain.model.AIProviderConfig
 import com.aiverse.feature.settings.domain.model.ProviderType
@@ -51,7 +56,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 /**
- * 当前聊天模型支持视觉时直接附加图片；否则创建识图会话，返回分析文本与 vision_id。
+ * 配了识图专用模型就走独立识图会话、用该专用模型分析；只有「跟随当前聊天模型」
+ * 且当前聊天模型支持视觉时才直接附加图片，否则创建识图会话。
  * 返回 vision_id 后可用 id + prompt 继续追问。
  * 会话请求体落盘在 ~/.aiverse/vision-sessions/（见 [VisionSessionStore]）。
  * 识图模型不校验视觉能力，调用失败时把错误信息原样作为工具结果返回。
@@ -70,10 +76,11 @@ class ViewImageTool @Inject constructor(
     private val anthropicApi: AnthropicApi,
     private val geminiApi: GeminiApi,
     private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
-    @param:ApplicationContext private val appContext: Context
+    @param:ApplicationContext private val appContext: Context,
+    private val keyRotator: ProviderKeyRotator
 ) : AbstractContextualTool() {
     override val name = "viewImage"
-    override val description = "查看当前执行环境中的图片。聊天模型支持视觉时直接附加图片；否则调用识图模型，返回分析内容与 vision_id。仅在收到 vision_id 后使用 id 继续追问。"
+    override val description = "查看当前执行环境中的图片。设置识图专用模型时走独立识图会话；跟随当前聊天模型且其支持视觉时直接附加图片，否则也走独立识图会话。返回分析内容与 vision_id，仅在收到 vision_id 后使用 id 继续追问。"
     override val capabilities = setOf(ToolCapability.READ_WORKSPACE)
     override val parameters = mapOf(
         "images" to ToolParameter(
@@ -123,8 +130,10 @@ class ViewImageTool @Inject constructor(
         if (images.size > MAX_IMAGES) {
             return ToolResult.Error("一次最多传 $MAX_IMAGES 张图片，当前 ${images.size} 张。", "TOO_MANY_IMAGES")
         }
-        val supportsVision = isCurrentChatModelSupportsVision(context.sessionId)
-        return if (supportsVision && images.isNotEmpty()) {
+        // 配了识图专用模型就走独立识图会话，哪怕当前聊天模型支持视觉也不直接附图。
+        val hasDedicatedVision = hasDedicatedVisionModel()
+        val supportsVision = !hasDedicatedVision && isCurrentChatModelSupportsVision(context.sessionId)
+        return if (images.isNotEmpty() && supportsVision) {
             loadImagesDirectlyToContext(images, prompt, detail)
         } else if (images.isNotEmpty()) {
             createSession(images, prompt, detail, context.sessionId)
@@ -281,41 +290,65 @@ class ViewImageTool @Inject constructor(
         appContext.getString(R.string.tool_vision_default_multiple, count)
     }
 
+    /** 是否配置了识图专用模型（providerId + model 均非空）。 */
+    private suspend fun hasDedicatedVisionModel(): Boolean =
+        visionModelSettingsRepository.getVisionProviderId().trim().isNotEmpty() &&
+            visionModelSettingsRepository.getVisionModel().trim().isNotEmpty()
+
     /**
-     * 识图模型解析：配置了「识图模型」用专用模型，否则用当前聊天模型
-     * （session 绑定 provider 优先，回退全局默认）。不校验模型的视觉能力。
+     * 当前聊天模型是否支持视觉。插件 provider 缺失会由 [resolveVisionProvider] 统一抛具体错误，
+     * 这里吞掉解析异常返回 false，避免提前打断工具的分支判断。
      */
     private suspend fun isCurrentChatModelSupportsVision(sessionId: String?): Boolean {
-        val config = resolveCurrentChatConfig(sessionId) ?: return false
+        val config = runCatching { resolveCurrentChatConfig(sessionId) }.getOrNull() ?: return false
         val metadata = modelMetadataService.resolve(config.id, config.type, config.effectiveModel)
         return metadata.supportsVision
     }
 
-    private suspend fun resolveVisionProvider(sessionId: String?): AIProvider {
+    /**
+     * 识图模型解析：配置了「识图模型」就用专用模型（不再因聊天模型支持视觉而直接附图），
+     * 否则用当前聊天模型（session 绑定 provider 优先，回退全局默认）。
+     * 专用模型配置异常时给出具体错误，不静默回退到聊天模型。
+     */
+    internal suspend fun resolveVisionProvider(sessionId: String?): AIProvider {
         val visionProviderId = visionModelSettingsRepository.getVisionProviderId().trim()
         val visionModel = visionModelSettingsRepository.getVisionModel().trim()
         if (visionProviderId.isNotEmpty() && visionModel.isNotEmpty()) {
             val config = aiProviderRepository.getProviderById(visionProviderId)
-            if (config != null && config.isEnabled && config.apiKey.isNotBlank()) {
-                return createStandaloneProvider(config.copy(selectedModel = visionModel), sessionId)
+            if (config == null) {
+                if (PluginProviderIds.isPluginId(visionProviderId)) {
+                    throw IllegalStateException(appContext.getString(R.string.plugin_provider_missing))
+                }
+                throw IllegalStateException(appContext.getString(R.string.vision_provider_deleted))
             }
+            if (!config.isEnabled) {
+                throw IllegalStateException(appContext.getString(R.string.vision_provider_disabled, config.name))
+            }
+            if (!config.hasUsableApiKey) {
+                throw IllegalStateException(appContext.getString(R.string.vision_provider_no_key, config.name))
+            }
+            return createStandaloneProvider(config.copy(selectedModel = visionModel), sessionId)
         }
         val config = resolveCurrentChatConfig(sessionId)
-            ?: throw IllegalStateException("尚未配置 AI 供应商，请到设置中添加并选择一个")
-        if (config.apiKey.isBlank()) throw IllegalStateException("「${config.name}」未填写 API Key")
-        if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
+            ?: throw IllegalStateException(appContext.getString(R.string.vision_no_provider))
         return createStandaloneProvider(config, sessionId)
     }
 
-    private suspend fun resolveCurrentChatConfig(sessionId: String?): AIProviderConfig? {
+    /** 解析当前生效的 provider 配置，与聊天链路 StatefulAgentWorkflow 保持一致。 */
+    internal suspend fun resolveCurrentChatConfig(sessionId: String?): AIProviderConfig? {
         if (sessionId != null) {
             val session = sessionUseCase.getSessionById(sessionId)
             val boundProviderId = session?.providerId
             val boundModel = session?.model
             if (!boundProviderId.isNullOrBlank()) {
                 val config = aiProviderRepository.getProviderById(boundProviderId)
-                if (config != null && config.isEnabled && config.apiKey.isNotBlank()) {
-                    return if (!boundModel.isNullOrBlank()) config.copy(selectedModel = boundModel) else config
+                if (config == null && PluginProviderIds.isPluginId(boundProviderId)) {
+                    throw IllegalStateException(appContext.getString(R.string.plugin_provider_missing))
+                }
+                if (config != null && config.isEnabled && config.hasUsableApiKey) {
+                    // 绑定的模型可能已被移出该 provider 的模型列表，此时绑定失效、继续往下回退默认模型
+                    if (boundModel.isNullOrBlank()) return config
+                    if (boundModel in config.models) return config.copy(selectedModel = boundModel)
                 }
             }
         }
@@ -323,7 +356,10 @@ class ViewImageTool @Inject constructor(
         val defaultModel = defaultModelSettingsRepository.getDefaultModel()
         if (defaultProviderId.isNotBlank() && defaultModel.isNotBlank()) {
             val config = aiProviderRepository.getProviderById(defaultProviderId)
-            if (config != null && config.isEnabled && config.apiKey.isNotBlank()) {
+            if (config == null && PluginProviderIds.isPluginId(defaultProviderId)) {
+                throw IllegalStateException(appContext.getString(R.string.plugin_default_provider_missing))
+            }
+            if (config != null && config.isEnabled && config.hasUsableApiKey && defaultModel in config.models) {
                 return config.copy(selectedModel = defaultModel)
             }
         }
@@ -340,7 +376,36 @@ class ViewImageTool @Inject constructor(
                 it.chatCacheKeyEnabled = config.openaiChatCacheKey
             }
         }
-        provider.apiKey = config.apiKey
+        // 多 Key 模式下由轮换器决定本次用哪个 Key（会话内粘住，Key 不可用时切下一个并重发）。
+        val activeKeys = config.effectiveApiKeys
+        provider.apiKey = keyRotator.activeKey(config, sessionId)
+            ?: throw IllegalStateException(appContext.getString(R.string.vision_keys_cooling_down, config.name))
+        // 只有真正的多 Key 才需要自动切换：单 Key 冷却后没有可切换目标，只会把用户锁死一段时间。
+        val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
+            if (activeKeys.size > 1) {
+                { error, failedKey, triedKeys ->
+                    if (!error.isKeySwitchFailure(config.effectiveKeySwitchStatusCodes)) {
+                        null
+                    } else {
+                        val switched = keyRotator.reportFailure(config.id, sessionId, failedKey, triedKeys)
+                        if (switched == null) {
+                            throw AllKeysFailedException(
+                                appContext.getString(
+                                    R.string.vision_all_keys_failed,
+                                    config.name,
+                                    activeKeys.size,
+                                    error.message ?: error.javaClass.simpleName
+                                ),
+                                error
+                            )
+                        }
+                        KeySwitchOutcome(switched.newKey, switched.newIndex, switched.total)
+                    }
+                }
+            } else {
+                null
+            }
+        provider.keySwitcher = keySwitcher
         provider.baseUrl = config.baseUrl
         provider.model = config.effectiveModel
         provider.useFullUrl = config.useFullUrl

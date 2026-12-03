@@ -4,10 +4,10 @@ In "Settings → Default Models", besides the default model used for new session
 
 ## Vision Model
 
-When the current chat model supports vision, images are attached directly to the current conversation and analyzed by the chat model; only when the chat model does not support vision is the configuration here used to create a separate vision session.
+Once you assign a dedicated model here, vision always runs in a separate vision session analyzed by that dedicated model — images are no longer attached directly to the conversation just because the current chat model supports vision. Only when you choose "Follow the current chat model" does it first check whether the chat model supports vision: if so, images are attached directly; if not, a separate vision session is created and analyzed with the chat model.
 
--   **Follow the current chat model** (default): the separate vision session also uses the current chat model, so make sure the model supports image input.
--   **Assign a dedicated model**: the separate vision session uses the assigned model, suitable for when the chat model does not support images. The configured provider must be enabled and have an API Key filled in, otherwise it falls back to the current chat model.
+-   **Follow the current chat model** (default): images are attached directly when the chat model supports vision; otherwise a separate vision session is created using the current chat model, so make sure the model supports image input.
+-   **Assign a dedicated model**: vision always uses the assigned model in a separate vision session, suitable when you want to pin a specific vision model. The configured provider must be enabled and have an API Key filled in; if the provider is deleted, disabled, or has no Key, a clear error is shown instead of silently falling back to the chat model.
 
 Each model in the list is annotated with whether it supports image input, for your reference. Note that there is **no forced blocking** here: if you pick a model that does not support images, vision will fail, the AI will receive the error message and handle it itself (it will usually prompt you to switch to another model).
 
