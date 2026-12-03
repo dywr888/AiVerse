@@ -295,6 +295,7 @@ export default function Chat() {
   const { id } = useParams();
   const queryClient = useQueryClient();
   const [streaming, setStreaming] = useState<string | null>(null);
+  const [streamingReasoning, setStreamingReasoning] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -360,10 +361,13 @@ export default function Chat() {
       (event) => {
         if (event.type === "streaming") {
           setWaiting(false);
-          setStreaming(String((event.data as { content?: string } | undefined)?.content ?? ""));
+          setStreaming(String(event.content ?? ""));
+          const reasoning = (event.reasoning ?? "").trim();
+          setStreamingReasoning(reasoning ? reasoning : null);
         } else if (event.type === "message" || event.type === "completed" || event.type === "error") {
           refetch();
           setStreaming(null);
+          setStreamingReasoning(null);
           if (event.type !== "message") setWaiting(false);
         }
       },
@@ -508,7 +512,8 @@ export default function Chat() {
             {streaming !== null && (
               <div className="flex gap-3">
                 <Avatar />
-                <div className={`min-w-0 flex-1`}>
+                <div className="min-w-0 flex-1">
+                  {streamingReasoning && <Reasoning text={streamingReasoning} />}
                   {streaming ? (
                     <div className="caret">
                       <Markdown>{streaming}</Markdown>

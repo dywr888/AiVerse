@@ -97,6 +97,18 @@ internal fun UploadedWorkspaceFile.toPendingAttachment(): PendingUploadAttachmen
         image = image
     )
 
+/**
+ * 附件去重键：图片按下采样后的内容（base64）比对；普通文件按文件名 + 大小 + MIME 比对。
+ * 用于拦截同一张图/同一个文件被重复粘贴、重复选入待发送列表（issue #448）。
+ */
+internal fun PendingUploadAttachment.dedupKey(): String {
+    val imageData = image?.base64Data
+    if (!imageData.isNullOrEmpty()) return "img:$imageData"
+    return "file:$fileName|$sizeBytes|$mimeType"
+}
+
+internal fun UploadedWorkspaceFile.dedupKey(): String = toPendingAttachment().dedupKey()
+
 internal fun AgentAttachment.toPendingAttachment(): PendingUploadAttachment {
     val image = if (isImage && localPath.isNotBlank()) {
         val file = File(localPath)
@@ -152,6 +164,9 @@ internal fun uploadSuccessMessage(context: Context, count: Int): String =
 
 internal fun partialUploadMessage(context: Context, count: Int): String =
     context.getString(R.string.chat_attachment_uploaded_partial, count)
+
+internal fun duplicateAttachmentMessage(context: Context): String =
+    context.getString(R.string.chat_attachment_duplicate)
 
 internal fun selectedAttachments(
     uris: List<Uri>,

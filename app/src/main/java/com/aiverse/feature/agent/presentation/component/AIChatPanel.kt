@@ -1554,8 +1554,12 @@ fun AIChatPanel(
         val selected = selectedAttachments(uris, pendingAttachments.size)
         scope.launch {
             val (uploaded, failures) = uploadUrisToWorkspace(selected, images)
-            uploaded.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
-            val successCount = uploaded.size
+            // 同内容附件幂等追加：已存在则跳过，不重复占用名额（issue #448）。
+            val addedCount = uploaded.count {
+                viewModel.addPendingAttachmentIfAbsent(it.toPendingAttachment())
+            }
+            val duplicateCount = uploaded.size - addedCount
+            val successCount = addedCount
             // 结果提示：全失败展示首个错误；有文件被上限截断或上传失败时用 partial 文案；全成功用 success 文案。
             val skipped = uris.size - selected.size
             when {
@@ -1565,6 +1569,9 @@ fun AIChatPanel(
                     Toast.makeText(context, partialUploadMessage(context, successCount), Toast.LENGTH_LONG).show()
                 else ->
                     Toast.makeText(context, uploadSuccessMessage(context, successCount), Toast.LENGTH_SHORT).show()
+            }
+            if (duplicateCount > 0) {
+                Toast.makeText(context, duplicateAttachmentMessage(context), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1600,14 +1607,41 @@ fun AIChatPanel(
             failures.forEach { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             if (uploaded.isEmpty()) return@launch
             if (pasteImageDirectUpload) {
-                uploaded.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
-                Toast.makeText(context, uploadSuccessMessage(context, uploaded.size), Toast.LENGTH_SHORT).show()
+                // 同内容附件幂等追加，已存在则跳过不占名额（issue #448）。
+                val addedCount = uploaded.count {
+                    viewModel.addPendingAttachmentIfAbsent(it.toPendingAttachment())
+                }
+                val duplicateCount = uploaded.size - addedCount
+                if (addedCount > 0) {
+                    Toast.makeText(context, uploadSuccessMessage(context, addedCount), Toast.LENGTH_SHORT).show()
+                }
+                if (duplicateCount > 0) {
+                    Toast.makeText(context, duplicateAttachmentMessage(context), Toast.LENGTH_SHORT).show()
+                }
             } else {
                 // 重复粘贴时上一轮未确认的文件会没人管：先收下旧列表再清，避免落盘文件泄漏。
                 val stale = pendingPaste
-                pendingPaste = uploaded
-                showPasteSheet = true
+                // 与已选附件、待确认列表按内容去重；重复项不落进新列表，直接清理。
+                val existingKeys = pendingAttachments.map { it.dedupKey() }.toMutableSet()
+                existingKeys += pendingPaste.map { it.dedupKey() }
+                val fresh = mutableListOf<UploadedWorkspaceFile>()
+                var duplicateCount = 0
+                uploaded.forEach { file ->
+                    if (!existingKeys.add(file.dedupKey())) {
+                        duplicateCount++
+                        cleanupUploadedFile(viewModel.fileAccess, file)
+                        return@forEach
+                    }
+                    fresh.add(file)
+                }
+                pendingPaste = fresh
                 stale.forEach { cleanupUploadedFile(viewModel.fileAccess, it) }
+                if (fresh.isNotEmpty()) {
+                    showPasteSheet = true
+                }
+                if (duplicateCount > 0) {
+                    Toast.makeText(context, duplicateAttachmentMessage(context), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

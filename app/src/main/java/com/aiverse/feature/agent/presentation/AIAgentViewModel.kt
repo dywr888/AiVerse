@@ -222,6 +222,7 @@ import com.aiverse.feature.agent.domain.command.SlashCommandContext
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.component.BalanceCapsuleState
 import com.aiverse.feature.agent.presentation.component.PendingUploadAttachment
+import com.aiverse.feature.agent.presentation.component.dedupKey
 import com.aiverse.feature.agent.presentation.component.RewindOption
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
@@ -2074,15 +2075,22 @@ class AIAgentViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 追加一个已落盘的待发送附件到当前会话。 */
-
-    /** 追加一个已落盘的待发送附件到当前会话。 */
     internal fun addPendingAttachment(attachment: PendingUploadAttachment) {
         val id = _currentSessionId.value ?: return
         _pendingAttachments.value = _pendingAttachments.value +
             (id to (_pendingAttachments.value[id].orEmpty() + attachment))
     }
 
-    /** 按下标移除当前会话的一个待发送附件。 */
+    /** 幂等追加待发送附件；已存在同内容附件时返回 false，不重复占用名额（issue #448）。 */
+    internal fun addPendingAttachmentIfAbsent(attachment: PendingUploadAttachment): Boolean {
+        val id = _currentSessionId.value ?: return false
+        val existing = _pendingAttachments.value[id].orEmpty()
+        val key = attachment.dedupKey()
+        if (existing.any { it.dedupKey() == key }) return false
+        _pendingAttachments.value = _pendingAttachments.value +
+            (id to (existing + attachment))
+        return true
+    }
 
     /** 按下标移除当前会话的一个待发送附件。 */
     internal fun removePendingAttachment(index: Int) {

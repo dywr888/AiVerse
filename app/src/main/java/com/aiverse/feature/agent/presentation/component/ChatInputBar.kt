@@ -284,6 +284,7 @@ internal fun ChatInputBar(
     webSearchEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val view = LocalView.current
     val hasContent = value.isNotBlank() || pendingAttachments.isNotEmpty()
     val canSend = hasContent
     var showAttachmentSheet by remember { mutableStateOf(false) }
@@ -688,9 +689,10 @@ internal fun ChatInputBar(
                             .appendTextContextMenuComponents {
                                 item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
                                     // 先关菜单再执行：不关的话菜单浮层会盖住预览抽屉/提示，看起来像「点了没反应」。
-                                    // onClick 是 TextContextMenuSession 的扩展 lambda，close() 直接用接收者。
+                                    // close() 后把粘贴动作延到下一帧，避免紧接着的预览抽屉/Toast 抢焦点，
+                                    // 导致菜单浮层尚未收起就被后续重组压住而残留（issue #448）。
                                     close()
-                                    onPasteImageFromMenu()
+                                    view.post { onPasteImageFromMenu() }
                                 }
                             },
                         placeholder = {
@@ -1300,6 +1302,7 @@ private fun FullScreenInputDialog(
         )
     ) {
         // dialog 有自己的 window：系统栏图标色要单独按当前主题设置，否则浅色主题下状态栏图标压在浅底上看不见。
+        val view = LocalView.current
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
         SideEffect {
@@ -1358,8 +1361,9 @@ private fun FullScreenInputDialog(
                         .focusRequester(focusRequester)
                         .appendTextContextMenuComponents {
                             item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
+                                // close() 后延一帧再粘贴，避免预览抽屉/Toast 抢焦点导致菜单浮层残留（#448）。
                                 close()
-                                onPasteImageFromMenu()
+                                view.post { onPasteImageFromMenu() }
                             }
                         },
                     placeholder = {
