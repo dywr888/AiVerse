@@ -226,7 +226,7 @@ class PluginIndexClient @Inject constructor(
     /** [onProgress] 默认 no-op，保证 share / updateAll 等既有调用点零改动。 */
     suspend fun download(
         asset: PluginReleaseAsset,
-        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): DownloadedPluginPackage = withContext(Dispatchers.IO) {
         if (asset.size > MAX_ARCHIVE_BYTES) {
             throw PluginIndexException("资产超过上限: ${asset.size}")
@@ -299,7 +299,7 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
-        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray = getBytes(listOf(url), maxBytes, noCache, expectedSize, onProgress)
 
     /**
@@ -312,7 +312,7 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
-        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray {
         require(urls.isNotEmpty())
         var lastError: IOException? = null
@@ -331,7 +331,7 @@ class PluginIndexClient @Inject constructor(
         maxBytes: Long,
         noCache: Boolean,
         expectedSize: Long? = null,
-        onProgress: (downloaded: Long, total: Long) -> Unit = {}
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray {
         val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
         if (noCache) builder.cacheControl(CacheControl.Builder().noCache().build())
