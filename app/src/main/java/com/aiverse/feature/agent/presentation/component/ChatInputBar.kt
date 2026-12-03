@@ -686,9 +686,10 @@ internal fun ChatInputBar(
                             // 长按菜单入口（主）：纯图片剪贴板不含 text/*，系统默认「粘贴」项压根不出现，
                             // 这里补一个自定义项把图片落盘成附件。
                             .appendTextContextMenuComponents {
-                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) { session ->
+                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
                                     // 先关菜单再执行：不关的话菜单浮层会盖住预览抽屉/提示，看起来像「点了没反应」。
-                                    session.close()
+                                    // onClick 是 TextContextMenuSession 的扩展 lambda，close() 直接用接收者。
+                                    close()
                                     onPasteImageFromMenu()
                                 }
                             },
@@ -1356,8 +1357,8 @@ private fun FullScreenInputDialog(
                         .weight(1f)
                         .focusRequester(focusRequester)
                         .appendTextContextMenuComponents {
-                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) { session ->
-                                session.close()
+                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
+                                close()
                                 onPasteImageFromMenu()
                             }
                         },
