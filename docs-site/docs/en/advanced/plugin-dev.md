@@ -1190,7 +1190,7 @@ The "official" mark is decided by whether `author` is on the official allowlist,
 
 ### Download and install
 
-If the entry has `package_url` it is downloaded directly; otherwise the host looks in the plugin's GitHub repository **`packages/` directory on the `main` branch** via the Contents API for `{id}_{version}.zip` (when the entry has no `version`, the highest `{id}_*.zip`), with no fallback to GitHub Releases. Package downloads go through the mirror `https://gh.aivapp.cn/`; archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
+If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads go through the mirror `https://gh.aivapp.cn/`; archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
 
 ### Uploading to the store
 
