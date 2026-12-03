@@ -707,7 +707,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
 | `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
 | `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
-| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 用后即清、不落盘；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | 布尔 |
 | `host.log` | `level`, `message`, `tag?` | 写应用日志 |
@@ -725,7 +725,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 2. 登录页在应用内打开，与内置浏览器共用同一套 Cookie 与主题，不会出现白框。
 3. 用户在登录页完成登录后，点右上角「保存」；宿主读取当前地址的 Cookie（含 HttpOnly），再按目标域二次过滤。
 4. 宿主回传 `{ url, finalUrl, cookies }`（声明了 `localStorageKeys` 时再加 `localStorage`），`cookies` 是 `{ name: value }` 对象；这些凭证只在内存里传递，不落盘、不写日志。
-5. 回传完成后只清理本次登录页与目标域写入的 Cookie，不影响内置浏览器里其它站点的登录状态。
+5. 回传完成后按登录过程中访问过的、属于目标域及其子域的每个 host 逐个清理 Cookie（子域上的 host-only Cookie 也在清理范围内），并按这些 host 的 origin 清理网站存储；内置浏览器里其它站点不受影响。
 
 系统返回键或关闭按钮 → 报错 `CANCELLED`；超过 `timeoutMs` → `TIMEOUT`；同一插件同时只能有一个登录请求，否则 `REQUEST_EXISTS`。
 
@@ -762,12 +762,13 @@ const r = await host.call('host.webview.login', {
 
 **Cookie 存在哪里、插件怎么取用**
 
-宿主**不保存** Cookie。点「保存」时宿主从登录 WebView 的 Cookie 管理器读出当前站点的 Cookie，装进返回值的 `cookies` 一次性交给插件；登录页关闭后会立刻清掉本次写入该域的 Cookie。因此：
+宿主**不保存** Cookie。点「保存」时宿主从登录 WebView 的 Cookie 管理器读出当前站点的 Cookie，装进返回值的 `cookies` 一次性交给插件；登录页关闭后会立刻清掉目标域及其子域上、本次登录过程中访问过的每个 host 的 Cookie。因此：
 
 | 问题 | 答案 |
 | --- | --- |
 | 宿主有没有把 Cookie 存到文件或系统 Cookie 里 | 没有。只在内存里传给调用方，不落盘、不写日志 |
-| 内置浏览器 / 侧边栏浏览器会不会因此处于登录态 | 不会。登录态在回传后按域清理，两边不共享 |
+| 内置浏览器 / 侧边栏浏览器会不会因此处于登录态 | 不会。登录态在回传后按域逐个 host 清理（含子域），两边不共享 |
+| 登录页写进 localStorage 的数据会不会保留 | 会保留。Cookie 与 IndexedDB 会按域清理，但系统 WebView 不提供按站点清 localStorage 的接口，需要插件自己避免把凭据放在 localStorage |
 | 插件后续请求会不会自动带上 Cookie | 不会。`host.http.request` 不注入任何宿主凭据，需要插件自己放进 `Cookie` 请求头 |
 | 插件该把 Cookie 存在哪 | 自己调用 `host.secrets.set` 存到插件私有的加密存储里（按插件 ID 隔离） |
 

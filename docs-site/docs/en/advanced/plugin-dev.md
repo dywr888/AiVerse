@@ -707,7 +707,7 @@ See [Session source protocol](#session-source-protocol).
 | `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
 | `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
 | `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
-| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies are kept in memory only; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | boolean |
 | `host.log` | `level`, `message`, `tag?` | writes to the app log |
@@ -725,7 +725,7 @@ Opens the target site's login page inside the app and hands the site's cookies b
 2. The login page opens in-app, sharing the built-in browser's cookie store and theme, so there is no blank frame.
 3. After signing in, the user taps "Save" in the top-right corner; the host reads the cookies for the current URL (including HttpOnly) and filters them again by the target domain.
 4. The host returns `{ url, finalUrl, cookies }` (plus `localStorage` when `localStorageKeys` was declared); `cookies` is a `{ name: value }` object. These credentials live only in memory: never written to disk or logs.
-5. After returning, only the cookies written by this login page and target domain are cleared; other sites logged in through the built-in browser are untouched.
+5. After returning, cookies are cleared host by host for every host under the target domain and its subdomains that the login flow visited (host-only cookies on subdomains included), and site storage is cleared per origin; other sites logged in through the built-in browser are untouched.
 
 System back or the close button → `CANCELLED`; exceeding `timeoutMs` → `TIMEOUT`; only one login request per plugin at a time, otherwise `REQUEST_EXISTS`.
 
@@ -762,12 +762,13 @@ const r = await host.call('host.webview.login', {
 
 **Where the cookies live and how the plugin uses them**
 
-The host **does not store** the cookies. When "Save" is tapped, the host reads the current site's cookies from the login WebView's cookie manager, hands them to the plugin once inside the returned `cookies`, and clears the cookies written for that domain as soon as the login page closes. Therefore:
+The host **does not store** the cookies. When "Save" is tapped, the host reads the current site's cookies from the login WebView's cookie manager, hands them to the plugin once inside the returned `cookies`, and, as soon as the login page closes, clears the cookies of every host under that domain (subdomains included) that the login flow visited. Therefore:
 
 | Question | Answer |
 | --- | --- |
 | Does the host persist cookies to disk or the system cookie store | No. They are passed in memory to the caller only, never written to disk or logs |
-| Will the built-in / sidebar browser be logged in afterwards | No. The login state is cleared per domain after returning; the two are not shared |
+| Will the built-in / sidebar browser be logged in afterwards | No. The login state is cleared host by host under that domain (subdomains included) after returning; the two are not shared |
+| Is data the login page wrote to localStorage kept | Yes. Cookies and IndexedDB are cleared per domain, but the system WebView exposes no per-site API for clearing localStorage, so a plugin should avoid keeping credentials there |
 | Are cookies attached automatically to later plugin requests | No. `host.http.request` injects no host credentials; the plugin must set the `Cookie` header itself |
 | Where should the plugin keep them | Call `host.secrets.set` to store them in the plugin's own encrypted store (isolated by plugin ID) |
 
