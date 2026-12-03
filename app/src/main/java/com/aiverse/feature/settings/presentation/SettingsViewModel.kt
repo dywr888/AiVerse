@@ -2400,12 +2400,14 @@ class SettingsViewModel @Inject constructor(
                     if (manual) UpdateCheckUiState.UpToDate else UpdateCheckUiState.Idle
                 }
                 is UpdateCheckResult.NewVersion -> {
-                    _updateCheckVisible.value = true
-                    UpdateCheckUiState.NewVersion(
+                    val newVersion = UpdateCheckUiState.NewVersion(
                         latestTag = result.info.latestTag,
                         changelog = result.info.changelog,
                         asset = result.info.latestAsset
                     )
+                    _updateCheckVisible.value = true
+                    // 本地已有同版本且自检通过的包：直接进入就绪态安装，不重新下载
+                    reuseLocalPackage(newVersion) ?: newVersion
                 }
                 is UpdateCheckResult.Error -> {
                     if (manual) UpdateCheckUiState.Error(result.message) else UpdateCheckUiState.Idle
@@ -2452,6 +2454,32 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 复用本地已下载好的同版本更新包：命中后再跑一遍包名/签名/versionCode 自检，通过就直接
+     * 进入「就绪待安装」，下次检测不必重下。残包或校验不符删掉后回退新版本态重新下载；版本
+     * 不高于本地则清理并进入 NotNewer。本地无包返回 null。
+     */
+    private fun reuseLocalPackage(target: UpdateCheckUiState.NewVersion): UpdateCheckUiState? {
+        val local = apkDownloader.localPackage(target.latestTag) ?: return null
+        return when (val verify = apkVerifier.verify(local)) {
+            is ApkVerifyResult.Ok -> UpdateCheckUiState.ReadyToInstall(
+                previous = target,
+                apk = local,
+                needPermission = !ApkInstaller.canInstall(context)
+            )
+            is ApkVerifyResult.NotNewer -> {
+                local.delete()
+                FileLogger.w("SettingsViewModel", "本地更新包版本不高于本地（${verify.versionCode}），已清理")
+                UpdateCheckUiState.NotNewer
+            }
+            else -> {
+                // 残包 / 包名或签名不符：删除本地文件，交回新版本态重新下载
+                local.delete()
+                null
+            }
+        }
+    }
+
     private fun startDownload(target: UpdateCheckUiState.NewVersion) {
         val asset = target.asset
         if (asset == null) {
@@ -2473,7 +2501,7 @@ class SettingsViewModel @Inject constructor(
             )
             val result = apkDownloader.download(
                 url = asset.url,
-                fileName = "AiVerse-${target.latestTag}.apk",
+                fileName = apkDownloader.packageFileName(target.latestTag),
                 expectedSize = asset.size,
                 expectedSha256 = asset.sha256
             ) { downloaded, total ->

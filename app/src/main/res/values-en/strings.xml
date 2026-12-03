@@ -1185,7 +1185,7 @@
     <string name="about_update_background">Continue in background</string>
     <string name="about_update_downloading">Downloading %1$d%%</string>
     <string name="about_update_download_size">%1$s / %2$s</string>
-    <string name="about_update_apk_ready">Update package is ready — tap Install to finish</string>
+    <string name="about_update_apk_ready">Version %1$s is downloaded — tap Install to finish</string>
     <string name="about_update_need_permission">Allow “install unknown apps” first, then come back and tap Install</string>
     <string name="about_update_download_failed">Download failed</string>
     <string name="about_update_download_failed_hint">Change the mirror in Settings → About → Download mirror and retry</string>
