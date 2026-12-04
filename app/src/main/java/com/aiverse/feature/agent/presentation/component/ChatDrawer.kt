@@ -160,7 +160,6 @@ import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.FileEntry
 import com.aiverse.feature.workspace.domain.RemoteServerPaths
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
-import com.aiverse.feature.workspace.domain.model.Workspace
 import com.aiverse.feature.workspace.domain.isValidFileEntryName
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
@@ -276,8 +275,6 @@ fun ChatDrawerContent(
     onCancelPasteOverwrite: () -> Unit,
     onClearClipboard: () -> Unit,
     workspaceName: String = "",
-    /** 工作区列表：用于角色入口按 workspaceId 解析别名显示名。 */
-    workspaces: List<Workspace> = emptyList(),
     /** 当前会话绑定角色（已解析；null 表示默认角色未解析）。 */
     currentRole: Role? = null,
     /** 侧栏角色入口点击：打开角色切换抽屉。 */
@@ -635,7 +632,7 @@ fun ChatDrawerContent(
             // 角色入口与收藏同一张卡片、同一种行样式，不再单独占一个分组框。
             DrawerRoleRow(
                 role = currentRole,
-                workspaces = workspaces,
+                currentWorkspaceLabel = workspaceName,
                 onClick = onOpenRoleSwitcher
             )
             SettingsDivider()
@@ -3063,23 +3060,22 @@ private fun sessionGroupLabel(groupKey: String, anchorSession: ChatSession): Str
 }
 
 /**
- * 侧栏底部角色入口（issue #271 / #442）：头像 + 角色名 + 当前实际所在工作区，点击打开角色切换抽屉。
- * 副标题取上层传入的当前工作区别名，而非角色绑定值（#309 后绑定已不影响会话落点）。
+ * 侧栏底部角色入口（issue #271 / #442 / #456）：头像 + 角色名 + 当前实际所在工作区，点击打开角色切换抽屉。
+ * 副标题始终取上层传入的当前工作区显示名（别名优先），不读角色绑定值——绑定已不影响会话落点，
+ * 绑定关系只在角色抽屉里展示。选「不切换工作区」后工作区未变，这里也应跟随实际工作区走。
  */
 @Composable
 private fun DrawerRoleRow(
     role: Role?,
-    workspaces: List<Workspace>,
+    currentWorkspaceLabel: String,
     onClick: () -> Unit
 ) {
-    val workspaceId = role?.workspaceId.orEmpty()
-    val workspaceName = workspaces.firstOrNull { it.name == workspaceId }?.displayLabel ?: workspaceId
     SettingsRow(
         title = role?.name ?: stringResource(R.string.chat_role_default),
-        subtitle = if (workspaceName.isBlank()) {
+        subtitle = if (currentWorkspaceLabel.isBlank()) {
             stringResource(R.string.chat_role_workspace_follow)
         } else {
-            stringResource(R.string.chat_role_workspace_bound, workspaceName)
+            stringResource(R.string.chat_role_workspace_bound, currentWorkspaceLabel)
         },
         onClick = onClick,
         leading = {
