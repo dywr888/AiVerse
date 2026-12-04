@@ -28,7 +28,7 @@ import okhttp3.Response
 
 /** 更新包下载结果。 */
 sealed interface ApkDownloadResult {
-    /** 下载完成且（若有摘要）校验通过；[file] 已落在 cacheDir，可直接交给安装器。 */
+    /** 下载完成且（若有摘要）校验通过；[file] 已落在 filesDir，可直接交给安装器。 */
     data class Success(val file: File, val sha256: String) : ApkDownloadResult
 
     /** 镜像与直连都失败，[message] 为最后一次失败原因。 */
@@ -42,8 +42,10 @@ sealed interface ApkDownloadResult {
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
- * 文件落 `cacheDir/update/`（`file_paths.xml` 已声明 cache-path，可直接 FileProvider 授权）。
- * 分片落 `cacheDir/update/<fileName>.parts/part-<i>`，某片已完整则下次跳过（断点续传）；
+ * 文件落 `filesDir/update/`（`file_paths.xml` 已声明 files-path，可直接 FileProvider 授权）。
+ * 用持久目录而非 cacheDir：已下载通过自检的包要保留到安装完成，避免被系统低存储清理或
+ * 「清理缓存」擦掉，下次检测同版本时直接复用本地包安装，不必重下。
+ * 分片落 `filesDir/update/<fileName>.parts/part-<i>`，某片已完整则下次跳过（断点续传）；
  * 全部完成合并到 `<fileName>`，合并时边写边算 sha256 并与 GitHub API 的 `digest` 核对。
  * 服务器不支持 Range（或拿不到总大小）时回退单流下载。
  */
@@ -73,8 +75,10 @@ class ApkDownloader @Inject constructor(
         expectedSha256: String?,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, UPDATE_DIR).apply { mkdirs() }
-        // 清掉历史版本的包（保留当前文件与其分片目录，供断点续传），别在 cacheDir 里堆积
+        val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
+        // 旧版本曾落 cacheDir/update：缓存目录会被清理，这里一次性清掉遗留分片与包，避免堆积
+        File(context.cacheDir, UPDATE_DIR).deleteRecursively()
+        // 清掉历史版本的包（保留当前文件与其分片目录，供断点续传），别在目录里堆积
         dir.listFiles()?.forEach { f ->
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
@@ -98,6 +102,30 @@ class ApkDownloader @Inject constructor(
             dest.delete()
         }
         ApkDownloadResult.Failure(lastError)
+    }
+
+    /** 更新包文件名规则（下载落盘与本地复用查找共用，避免两处拼接漂移）。 */
+    fun packageFileName(tag: String): String = "AiVerse-$tag.apk"
+
+    /**
+     * 查找本地已下载好的指定版本更新包：命中且非空返回文件，否则 null。
+     * 优先 filesDir 持久目录；旧版本落在 cacheDir 的包兜底复制迁移过来再删除原文件。
+     */
+    fun localPackage(tag: String): File? {
+        val name = packageFileName(tag)
+        val freshDir = File(context.filesDir, UPDATE_DIR)
+        val fresh = File(freshDir, name)
+        if (fresh.isFile && fresh.length() > 0) return fresh
+        val legacy = File(File(context.cacheDir, UPDATE_DIR), name)
+        if (legacy.isFile && legacy.length() > 0) {
+            runCatching {
+                freshDir.mkdirs()
+                legacy.copyTo(fresh, overwrite = true)
+                legacy.delete()
+            }
+            if (fresh.isFile && fresh.length() > 0) return fresh
+        }
+        return null
     }
 
     /**

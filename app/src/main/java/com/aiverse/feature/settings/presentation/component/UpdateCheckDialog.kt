@@ -107,10 +107,11 @@ internal fun UpdateCheckDialog(
             title = { Text(stringResource(R.string.about_new_version_found)) },
             text = {
                 Text(
-                    text = stringResource(
-                        if (state.needPermission) R.string.about_update_need_permission
-                        else R.string.about_update_apk_ready
-                    )
+                    text = if (state.needPermission) {
+                        stringResource(R.string.about_update_need_permission)
+                    } else {
+                        stringResource(R.string.about_update_apk_ready, state.previous.latestTag)
+                    }
                 )
             },
             confirmButton = {
