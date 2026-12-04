@@ -8,6 +8,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import android.os.Process
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -130,9 +132,11 @@ class AIEditorApp : Application(), Configuration.Provider {
     }
 
     override fun attachBaseContext(base: android.content.Context) {
-        // 最早入口：在任何 Hilt 注入/业务初始化之前就绪日志与崩溃落盘。
+        // 最早入口：在任何 Compose 加载 / Hilt 注入 / 业务初始化之前就绪日志与崩溃落盘。
         // 启动早期（如 Hilt 注入链实例化 @Singleton 工具）的崩溃若发生在 FileLogger 初始化之前
         // 会不留任何痕迹，故把日志与全局崩溃处理器提到 attachBaseContext 最前。
+        // 文本菜单兼容 flag 必须在 Compose 库代码首次加载前设置，晚于加载可能行为未定义。
+        applyHyperosMenuWorkaround()
         FileLogger.init(base)
         AILogger.init(base)
         installCrashHandler()
@@ -150,6 +154,18 @@ class AIEditorApp : Application(), Configuration.Provider {
             base.createConfigurationContext(config)
         }
         super.attachBaseContext(context)
+    }
+
+    // HyperOS 文本菜单兼容：小米系回退旧版自绘菜单，绕开平台 ActionMode。
+    @OptIn(ExperimentalFoundationApi::class)
+    private fun applyHyperosMenuWorkaround() {
+        val manufacturer = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
+        val isXiaomiRom = listOf("xiaomi", "redmi", "poco").any { it in manufacturer }
+        if (isXiaomiRom) {
+            runCatching {
+                ComposeFoundationFlags.isNewContextMenuEnabled = false
+            }
+        }
     }
 
     /** Hilt 字段注入：在 [onCreate] 的 super 调用后即可用。 */
