@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -117,6 +118,7 @@ import com.aiverse.core.ui.isPdfFile
 import com.aiverse.core.ui.pdfFileResolver
 import com.aiverse.core.util.ApkInstaller
 import com.aiverse.core.util.AppLocale
+import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.extToMimeType
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
 import com.aiverse.feature.agent.presentation.AgentAttachment
@@ -175,6 +177,21 @@ import com.aiverse.R
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    /** 诊断 #462：在最顶层派发处记录控制键，判断回车/退格是否到达 Activity、落在哪个持焦组件。 */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_DOWN && (
+                code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                    code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_DPAD_LEFT ||
+                    code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP ||
+                    code == KeyEvent.KEYCODE_DPAD_DOWN)
+        ) {
+            val owner = currentFocus
+            FileLogger.i("ActivityKey", "dispatchKeyEvent code=$code action=${event.action} device=${event.deviceId} focus=${owner?.javaClass?.simpleName ?: "null"}")
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     /** 用于冷启动时在前台恢复常驻保活通知（App.onCreate 的启动可能被后台 FGS 限制挡掉）。 */
     @Inject

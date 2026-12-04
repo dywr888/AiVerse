@@ -246,6 +246,38 @@ public final class TerminalView extends View {
         return owner == null ? "null" : owner.getClass().getSimpleName();
     }
 
+    /** 诊断：记录当前默认输入法组件（包名/类名），便于区分不同 IME 的回车行为差异。 */
+    private String currentImeId() {
+        try {
+            String id = android.provider.Settings.Secure.getString(
+                getContext().getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            return id == null ? "?" : id;
+        } catch (Throwable t) {
+            return "err:" + t.getClass().getSimpleName();
+        }
+    }
+
+    /** 诊断：把不可见字符（换行/回车/制表/控制符）转义打印，避免回车 \n 在日志里被吞掉。 */
+    private String escapeText(CharSequence text) {
+        if (text == null) return "null";
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default:
+                    if (c < 32 || c == 127) {
+                        sb.append("\\u").append(String.format("%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+            }
+        }
+        return sb.toString();
+    }
+
     /**
      * Sets whether terminal view key logging is enabled or not.
      *
@@ -319,7 +351,7 @@ public final class TerminalView extends View {
             + " inputType=0x" + Integer.toHexString(outAttrs.inputType)
             + " imeOptions=0x" + Integer.toHexString(outAttrs.imeOptions)
             + " focused=" + hasFocus() + " windowFocus=" + hasWindowFocus()
-            + " focusOwner=" + focusOwnerName());
+            + " focusOwner=" + focusOwnerName() + " ime=" + currentImeId());
 
         return new BaseInputConnection(this, true) {
 
@@ -336,7 +368,7 @@ public final class TerminalView extends View {
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
-                    mClient.logInfo(LOG_TAG, "IME: commitText(\"" + text + "\", " + newCursorPosition + ")");
+                    mClient.logInfo(LOG_TAG, "IME: commitText(\"" + escapeText(text) + "\", " + newCursorPosition + ")");
                 }
                 super.commitText(text, newCursorPosition);
 
@@ -363,6 +395,33 @@ public final class TerminalView extends View {
             public boolean performEditorAction(int actionId) {
                 diag("IME: performEditorAction(actionId=" + actionId + ") focused=" + hasFocus());
                 return super.performEditorAction(actionId);
+            }
+
+            @Override
+            public boolean sendKeyEvent(KeyEvent event) {
+                diag("IME: sendKeyEvent keyCode=" + event.getKeyCode()
+                    + " action=" + event.getAction() + " deviceId=" + event.getDeviceId()
+                    + " focused=" + hasFocus());
+                return super.sendKeyEvent(event);
+            }
+
+            @Override
+            @android.annotation.TargetApi(30)
+            public boolean performSubmitText(CharSequence text) {
+                diag("IME: performSubmitText(\"" + escapeText(text) + "\") focused=" + hasFocus());
+                return super.performSubmitText(text);
+            }
+
+            @Override
+            public boolean commitCompletion(android.view.inputmethod.CompletionInfo text) {
+                diag("IME: commitCompletion(" + (text == null ? "null" : text.getText()) + ")");
+                return super.commitCompletion(text);
+            }
+
+            @Override
+            public boolean performPrivateCommand(String action, android.os.Bundle data) {
+                diag("IME: performPrivateCommand(action=" + action + ")");
+                return super.performPrivateCommand(action, data);
             }
 
             void sendTextToTerminal(CharSequence text) {
