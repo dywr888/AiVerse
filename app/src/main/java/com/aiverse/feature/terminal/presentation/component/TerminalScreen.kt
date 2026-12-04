@@ -59,6 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -71,6 +72,7 @@ import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.rememberImeBottomInset
+import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.domain.container.ContainerInitState
 import com.aiverse.feature.terminal.data.repository.TerminalSettings
 import com.aiverse.feature.terminal.domain.RunState
@@ -99,6 +101,18 @@ fun TerminalScreen(
 ) {
     val prepareState by viewModel.prepareState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    LaunchedEffect(
+        configuration.orientation,
+        configuration.screenWidthDp,
+        configuration.screenHeightDp
+    ) {
+        FileLogger.i(
+            "TerminalHost",
+            "Configuration: orientation=${configuration.orientation} " +
+                "w=${configuration.screenWidthDp}dp h=${configuration.screenHeightDp}dp embedded=$embedded"
+        )
+    }
     val containerInit by viewModel.containerInit.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val activeTabId by viewModel.activeTabId.collectAsStateWithLifecycle()
@@ -106,6 +120,10 @@ fun TerminalScreen(
     val creatingTab by viewModel.creatingTab.collectAsStateWithLifecycle()
     val terminalSettings by viewModel.terminalSettings.collectAsStateWithLifecycle()
     var showToolsSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeTabId) {
+        FileLogger.i("TerminalHost", "activeTab=$activeTabId tabs=${tabs.map { it.id }}")
+    }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val bgArgb = MaterialTheme.colorScheme.background.toArgb()
@@ -453,7 +471,8 @@ private fun TerminalSurface(
             view.attachSession(tab.session)
 
             applyTerminalColors(view, tab, settings, effectiveTheme)
-            view.requestFocus()
+            val focusGranted = view.requestFocus()
+            FileLogger.i("TerminalHost", "factory: tab=${tab.id} session=${tab.session} focus=$focusGranted")
             view
         },
         update = { view ->
@@ -466,6 +485,10 @@ private fun TerminalSurface(
             }
 
             applyTerminalColors(view, tab, settings, effectiveTheme)
+            FileLogger.i(
+                "TerminalHost",
+                "update: tab=${tab.id} w=${view.width} h=${view.height} focused=${view.isFocused} windowFocus=${view.hasWindowFocus()}"
+            )
         },
         onRelease = { view ->
             if (tab.view === view) tab.view = null

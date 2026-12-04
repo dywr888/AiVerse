@@ -40,8 +40,8 @@ import com.termux.view.textselection.TextSelectionCursorController;
 /** View displaying and interacting with a {@link TerminalSession}. */
 public final class TerminalView extends View {
 
-    /** Log terminal view key and IME events. */
-    private static boolean TERMINAL_VIEW_KEY_LOGGING_ENABLED = false;
+    /** Log terminal view key and IME events. 诊断版临时打开，便于横屏输入排查。 */
+    private static boolean TERMINAL_VIEW_KEY_LOGGING_ENABLED = true;
 
     /** The currently displayed terminal session, whose emulator is {@link #mEmulator}. */
     public TerminalSession mTermSession;
@@ -235,6 +235,11 @@ public final class TerminalView extends View {
         this.mClient = client;
     }
 
+    /** 诊断日志：经客户端桥落盘，mClient 未就绪时静默跳过，避免空指针。 */
+    private void diag(String message) {
+        if (mClient != null) mClient.logInfo(LOG_TAG, message);
+    }
+
     /**
      * Sets whether terminal view key logging is enabled or not.
      *
@@ -253,6 +258,7 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
+        diag("attachSession: session=" + session + " hash=" + System.identityHashCode(session));
         mTopRow = 0;
 
         mTermSession = session;
@@ -302,6 +308,12 @@ public final class TerminalView extends View {
         // keyboard on Android TV (see https://github.com/termux/termux-app/issues/221).
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
+        diag("onCreateInputConnection: selected=" + mClient.isTerminalViewSelected()
+            + " enforceChar=" + mClient.shouldEnforceCharBasedInput()
+            + " inputType=0x" + Integer.toHexString(outAttrs.inputType)
+            + " imeOptions=0x" + Integer.toHexString(outAttrs.imeOptions)
+            + " focused=" + hasFocus() + " windowFocus=" + hasWindowFocus());
+
         return new BaseInputConnection(this, true) {
 
             @Override
@@ -338,6 +350,12 @@ public final class TerminalView extends View {
                 KeyEvent deleteKey = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL);
                 for (int i = 0; i < leftLength; i++) sendKeyEvent(deleteKey);
                 return super.deleteSurroundingText(leftLength, rightLength);
+            }
+
+            @Override
+            public boolean performEditorAction(int actionId) {
+                diag("IME: performEditorAction(actionId=" + actionId + ") focused=" + hasFocus());
+                return super.performEditorAction(actionId);
             }
 
             void sendTextToTerminal(CharSequence text) {
@@ -554,6 +572,12 @@ public final class TerminalView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         if (mEmulator == null) return true;
         final int action = event.getAction();
+
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            diag("onTouchEvent action=" + action + " x=" + (int) event.getX() + " y=" + (int) event.getY()
+                + " source=" + event.getSource() + " selecting=" + isSelectingText()
+                + " focused=" + hasFocus() + " w=" + getWidth() + " h=" + getHeight());
+        }
 
         if (isSelectingText()) {
             updateFloatingToolbarVisibility(event);
@@ -893,6 +917,7 @@ public final class TerminalView extends View {
      */
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        diag("onSizeChanged w=" + w + " h=" + h + " oldw=" + oldw + " oldh=" + oldh);
         updateSize();
     }
 
@@ -900,11 +925,15 @@ public final class TerminalView extends View {
     public void updateSize() {
         int viewWidth = getWidth();
         int viewHeight = getHeight();
-        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
+        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) {
+            diag("updateSize 早退: w=" + viewWidth + " h=" + viewHeight + " session=" + (mTermSession != null));
+            return;
+        }
 
         // Set to 80 and 24 if you want to enable vttest.
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
         int newRows = Math.max(4, (viewHeight - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
+        diag("updateSize: " + viewWidth + "x" + viewHeight + " -> " + newColumns + "x" + newRows);
 
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
             mTermSession.updateSize(newColumns, newRows);
@@ -1231,8 +1260,15 @@ public final class TerminalView extends View {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        diag("onWindowFocusChanged hasWindowFocus=" + hasWindowFocus + " focused=" + hasFocus());
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        diag("onAttachedToWindow focused=" + hasFocus() + " windowFocus=" + hasWindowFocus());
 
         if (mTextSelectionCursorController != null) {
             getViewTreeObserver().addOnTouchModeChangeListener(mTextSelectionCursorController);
@@ -1242,6 +1278,7 @@ public final class TerminalView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        diag("onDetachedFromWindow");
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception
