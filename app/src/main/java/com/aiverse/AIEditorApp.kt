@@ -156,23 +156,7 @@ class AIEditorApp : Application(), Configuration.Provider {
         super.attachBaseContext(context)
     }
 
-    /**
-     * #457 HyperOS（MIUI）文本菜单兼容规避。
-     *
-     * 根因方向：foundation 新文本上下文菜单的浮动工具栏由平台 ActionMode 承载（View.startActionMode）。
-     * 在小米 HyperOS 上，miuix 浮动工具栏接管该 ActionMode 后把 Compose 视图强转为 TextView，
-     * 抛 ClassCastException（被系统 DecorView 吞掉，App 未崩），ActionMode 创建/关闭状态错乱，
-     * 表现为输入框聚焦后菜单自弹、复弹，且点别处 / 切抽屉都关不掉。
-     *
-     * 规避：仅小米系设备关闭 foundation 新菜单 flag，回退到旧版纯 Compose 自绘上下文菜单
-     * （不经过平台 ActionMode，miuix 无法介入）；其它 ROM 保持新体系不变。
-     *
-     * 已知回退：旧体系不支持 appendTextContextMenuComponents 自定义项，小米机上长按菜单不再显示
-     * 「粘贴图片」入口；剪贴板图片仍由输入框聚焦时注册的 OnPrimaryClipChangedListener 兜底
-     * （复制图片后切回输入框即触发粘贴）。
-     *
-     * 待真机（小米 15 / HyperOS 4）验证；本机无 SDK 与真机，未编译复现。
-     */
+    // HyperOS 文本菜单兼容：小米系回退旧版自绘菜单，绕开平台 ActionMode。
     @OptIn(ExperimentalFoundationApi::class)
     private fun applyHyperosMenuWorkaround() {
         val manufacturer = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
