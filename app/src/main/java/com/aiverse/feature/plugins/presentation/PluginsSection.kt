@@ -1691,4 +1691,4 @@ private fun ShizukuState.statusLabelRes(): Int = when (this) {
 private const val PLUGIN_DOCS_URL = "https://www.aivapp.cn/guide/scripts"
 
 /** 插件开发规则（官方文档站「开发插件」页）。 */
-private const val PLUGIN_DEV_DOCS_URL = "https://www.aivapp.cn/advanced/plugin-dev"
+private const val PLUGIN_DEV_DOCS_URL = "https://www.aivapp.cn/advanced/plugin"
