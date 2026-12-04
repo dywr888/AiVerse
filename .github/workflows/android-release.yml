@@ -78,6 +78,9 @@ jobs:
           printf 'storeFile=AiVerse.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > app/keystore.properties
 
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
+
       - name: 迁移对账
         run: python3 scripts/check_migrations.py
 
@@ -144,6 +147,9 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > app/AiVerse.jks
           printf 'storeFile=AiVerse.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > app/keystore.properties
+
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
 
       - name: 构建 ${{ matrix.name }} release（覆盖版本号 ${{ needs.prepare.outputs.full }}）
         run: >-

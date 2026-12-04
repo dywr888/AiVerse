@@ -177,6 +177,9 @@ jobs:
           printf 'storeFile=AiVerse.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > app/keystore.properties
 
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
+
       # 各自构建对应架构的 beta 包：版本号用 -PversionNameOverride 传 prepare 算出的 $VER（纯 x.y.z），
       # 与手动构建同一覆盖开关对接，使 APK 的 versionName 与本次发布的 release tag（beta-$VER）一致。
       - name: 构建 ${{ matrix.name }} beta（正式签名）
