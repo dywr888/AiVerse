@@ -2455,30 +2455,42 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * 复用本地已下载好的同版本更新包：命中后再跑一遍包名/签名/versionCode 自检，通过就直接
-     * 进入「就绪待安装」，下次检测不必重下。残包或校验不符删掉后回退新版本态重新下载；版本
-     * 不高于本地则清理并进入 NotNewer。本地无包返回 null。
+     * 复用本地已下载好的同版本更新包：命中后先按 Release 摘要核对 sha256（与下载链路同一层校验），
+     * 再跑包名/签名/versionCode 自检，通过就直接进入「就绪待安装」，下次检测不必重下。残包、摘要
+     * 不符或校验不符删掉后回退新版本态重新下载；版本不高于本地则清理并进入 NotNewer。本地无包
+     * 返回 null。文件查找、摘要计算、包解析与删除都在 IO 线程，避免阻塞主线程造成卡顿/ANR。
      */
-    private fun reuseLocalPackage(target: UpdateCheckUiState.NewVersion): UpdateCheckUiState? {
-        val local = apkDownloader.localPackage(target.latestTag) ?: return null
-        return when (val verify = apkVerifier.verify(local)) {
-            is ApkVerifyResult.Ok -> UpdateCheckUiState.ReadyToInstall(
-                previous = target,
-                apk = local,
-                needPermission = !ApkInstaller.canInstall(context)
-            )
-            is ApkVerifyResult.NotNewer -> {
-                local.delete()
-                FileLogger.w("SettingsViewModel", "本地更新包版本不高于本地（${verify.versionCode}），已清理")
-                UpdateCheckUiState.NotNewer
+    private suspend fun reuseLocalPackage(target: UpdateCheckUiState.NewVersion): UpdateCheckUiState? =
+        withContext(Dispatchers.IO) {
+            val local = apkDownloader.localPackage(target.latestTag) ?: return@withContext null
+            // 摘要校验与下载链路对齐：Release 给了 sha256 就核对本地包，不符视为残包/被篡改，删包重下
+            val expectedSha = target.asset?.sha256
+            if (!expectedSha.isNullOrBlank()) {
+                val actualSha = runCatching { apkDownloader.sha256Of(local) }.getOrNull()
+                if (actualSha == null || !actualSha.equals(expectedSha, ignoreCase = true)) {
+                    local.delete()
+                    FileLogger.w("SettingsViewModel", "本地更新包摘要不符（$expectedSha），已清理待重下")
+                    return@withContext null
+                }
             }
-            else -> {
-                // 残包 / 包名或签名不符：删除本地文件，交回新版本态重新下载
-                local.delete()
-                null
+            when (val verify = apkVerifier.verify(local)) {
+                is ApkVerifyResult.Ok -> UpdateCheckUiState.ReadyToInstall(
+                    previous = target,
+                    apk = local,
+                    needPermission = !ApkInstaller.canInstall(context)
+                )
+                is ApkVerifyResult.NotNewer -> {
+                    local.delete()
+                    FileLogger.w("SettingsViewModel", "本地更新包版本不高于本地（${verify.versionCode}），已清理")
+                    UpdateCheckUiState.NotNewer
+                }
+                else -> {
+                    // 残包 / 包名或签名不符：删除本地文件，交回新版本态重新下载
+                    local.delete()
+                    null
+                }
             }
         }
-    }
 
     private fun startDownload(target: UpdateCheckUiState.NewVersion) {
         val asset = target.asset
@@ -2514,7 +2526,8 @@ class SettingsViewModel @Inject constructor(
             }
             when (result) {
                 is ApkDownloadResult.Success -> {
-                    val verify = apkVerifier.verify(result.file)
+                    // 包解析/签名校验是重 IO，放 IO 线程避免阻塞主线程造成卡顿/ANR
+                    val verify = withContext(Dispatchers.IO) { apkVerifier.verify(result.file) }
                     if (verify is ApkVerifyResult.Ok) {
                         val ready = UpdateCheckUiState.ReadyToInstall(
                             previous = target,
@@ -2526,7 +2539,7 @@ class SettingsViewModel @Inject constructor(
                         if (!ready.needPermission) startInstall(ready)
                     } else if (verify is ApkVerifyResult.NotNewer) {
                         // 版本不高于本地：清理已下载包并进入不可重试状态，避免用户反复重下
-                        result.file.delete()
+                        withContext(Dispatchers.IO) { result.file.delete() }
                         FileLogger.w("SettingsViewModel", "更新包版本不高于本地（${verify.versionCode}），已清理")
                         _updateCheckState.value = UpdateCheckUiState.NotNewer
                     } else {
