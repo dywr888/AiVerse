@@ -71,6 +71,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
+
       # 与 beta / release 共用同一签名密钥，保证每次 PR 产出的 debug 包签名一致。
       # 不还原的话 AGP 会在每台 runner 上现场生成默认 debug keystore，证书逐次随机，
       # 不同 run 的 com.aiverse.debug 互相覆盖安装会报“签名不一致”。
@@ -156,6 +159,9 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
+
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
 
       # 单元测试（app/src/test 下的 Kotlin 单测），与编译 job 并行独立跑。
       # 只跑 universal debug 变体：单测逻辑与 flavor 无关（flavor 仅影响 abiFilters/assets），
