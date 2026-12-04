@@ -414,13 +414,6 @@ public final class TerminalView extends View {
             }
 
             @Override
-            @android.annotation.TargetApi(30)
-            public boolean performSubmitText(CharSequence text) {
-                diag("IME: performSubmitText(\"" + escapeText(text) + "\") focused=" + hasFocus());
-                return super.performSubmitText(text);
-            }
-
-            @Override
             public boolean commitCompletion(android.view.inputmethod.CompletionInfo text) {
                 diag("IME: commitCompletion(" + (text == null ? "null" : text.getText()) + ")");
                 return super.commitCompletion(text);
