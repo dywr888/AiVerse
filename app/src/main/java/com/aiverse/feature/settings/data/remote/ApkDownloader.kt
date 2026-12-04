@@ -76,9 +76,8 @@ class ApkDownloader @Inject constructor(
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
-        // 旧版本曾落 cacheDir/update：缓存目录会被清理，这里一次性清掉遗留分片与包，避免堆积
-        File(context.cacheDir, UPDATE_DIR).deleteRecursively()
-        // 清掉历史版本的包（保留当前文件与其分片目录，供断点续传），别在目录里堆积
+        // 旧版本落在 cacheDir/update 的包由 [localPackage] 按需迁移；这里不再每次下载都全量清空
+        // 缓存目录（冗余 IO）。filesDir 内只清历史版本的包，保留当前文件与其分片目录供断点续传。
         dir.listFiles()?.forEach { f ->
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
@@ -110,6 +109,7 @@ class ApkDownloader @Inject constructor(
     /**
      * 查找本地已下载好的指定版本更新包：命中且非空返回文件，否则 null。
      * 优先 filesDir 持久目录；旧版本落在 cacheDir 的包兜底复制迁移过来再删除原文件。
+     * 迁移先写临时文件、校验大小一致后再原子改名，中途失败不会把唯一完整的旧包截断。
      */
     fun localPackage(tag: String): File? {
         val name = packageFileName(tag)
@@ -117,15 +117,45 @@ class ApkDownloader @Inject constructor(
         val fresh = File(freshDir, name)
         if (fresh.isFile && fresh.length() > 0) return fresh
         val legacy = File(File(context.cacheDir, UPDATE_DIR), name)
-        if (legacy.isFile && legacy.length() > 0) {
-            runCatching {
-                freshDir.mkdirs()
-                legacy.copyTo(fresh, overwrite = true)
-                legacy.delete()
-            }
-            if (fresh.isFile && fresh.length() > 0) return fresh
+        if (legacy.isFile && legacy.length() > 0 && migrateLegacy(legacy, freshDir, fresh)) {
+            return fresh
         }
         return null
+    }
+
+    /**
+     * 把 cacheDir 旧包迁到持久目录：先写 `fresh.name.tmp`，字节数与源一致后再 `renameTo` 成
+     * 正式文件，成功才删源包。任一步失败都清掉临时文件、保留源包，避免半截文件被误当可用包。
+     */
+    private fun migrateLegacy(legacy: File, freshDir: File, fresh: File): Boolean {
+        val tmp = File(freshDir, "${fresh.name}.tmp")
+        freshDir.mkdirs()
+        return runCatching {
+            tmp.delete()
+            legacy.copyTo(tmp, overwrite = true)
+            if (tmp.length() != legacy.length()) throw IOException("migrate size mismatch")
+            if (fresh.exists()) fresh.delete()
+            if (!tmp.renameTo(fresh)) throw IOException("rename failed")
+            legacy.delete()
+            true
+        }.getOrElse {
+            tmp.delete()
+            false
+        }
+    }
+
+    /** 计算文件 SHA-256 纯 hex；复用本地包时与 Release 摘要核对。调用方须在 IO 线程。 */
+    fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        file.inputStream().use { input ->
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /**
