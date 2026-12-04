@@ -240,6 +240,12 @@ public final class TerminalView extends View {
         if (mClient != null) mClient.logInfo(LOG_TAG, message);
     }
 
+    /** 诊断：根视图当前持焦组件的类名，空为 null，用于判断焦点是否被别的组件拿走。 */
+    private String focusOwnerName() {
+        View owner = getRootView().findFocus();
+        return owner == null ? "null" : owner.getClass().getSimpleName();
+    }
+
     /**
      * Sets whether terminal view key logging is enabled or not.
      *
@@ -312,7 +318,8 @@ public final class TerminalView extends View {
             + " enforceChar=" + mClient.shouldEnforceCharBasedInput()
             + " inputType=0x" + Integer.toHexString(outAttrs.inputType)
             + " imeOptions=0x" + Integer.toHexString(outAttrs.imeOptions)
-            + " focused=" + hasFocus() + " windowFocus=" + hasWindowFocus());
+            + " focused=" + hasFocus() + " windowFocus=" + hasWindowFocus()
+            + " focusOwner=" + focusOwnerName());
 
         return new BaseInputConnection(this, true) {
 
@@ -576,7 +583,8 @@ public final class TerminalView extends View {
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
             diag("onTouchEvent action=" + action + " x=" + (int) event.getX() + " y=" + (int) event.getY()
                 + " source=" + event.getSource() + " selecting=" + isSelectingText()
-                + " focused=" + hasFocus() + " w=" + getWidth() + " h=" + getHeight());
+                + " focused=" + hasFocus() + " focusOwner=" + focusOwnerName()
+                + " w=" + getWidth() + " h=" + getHeight());
         }
 
         if (isSelectingText()) {
@@ -1262,7 +1270,7 @@ public final class TerminalView extends View {
     @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
-        diag("onWindowFocusChanged hasWindowFocus=" + hasWindowFocus + " focused=" + hasFocus());
+        diag("onWindowFocusChanged hasWindowFocus=" + hasWindowFocus + " focused=" + hasFocus() + " focusOwner=" + focusOwnerName());
     }
 
     @Override

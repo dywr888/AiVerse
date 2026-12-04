@@ -485,9 +485,17 @@ private fun TerminalSurface(
             }
 
             applyTerminalColors(view, tab, settings, effectiveTheme)
+
+            // 旋转/重组后窗口重新获焦可能清掉原生 View 焦点，这里在仍有窗口焦点时补回；
+            // 已持焦则不触发，避免干扰文本选择。
+            if (!view.isFocused && view.hasWindowFocus()) {
+                val granted = view.requestFocus()
+                FileLogger.i("TerminalHost", "update 补焦点: granted=$granted")
+            }
+            val focusOwner = view.rootView.findFocus()?.javaClass?.simpleName ?: "null"
             FileLogger.i(
                 "TerminalHost",
-                "update: tab=${tab.id} w=${view.width} h=${view.height} focused=${view.isFocused} windowFocus=${view.hasWindowFocus()}"
+                "update: tab=${tab.id} w=${view.width} h=${view.height} focused=${view.isFocused} windowFocus=${view.hasWindowFocus()} focusOwner=$focusOwner"
             )
         },
         onRelease = { view ->
