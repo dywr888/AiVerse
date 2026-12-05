@@ -36,7 +36,7 @@ AiVerse ships three kinds of builds for different purposes. Pick the one you nee
 - **Do not use the beta build for regular work**: it is built on a daily schedule from the latest code on the server, to verify that the newest code works. Its version number differs from both stable and preview, it is not maintained or iterated normally, and it may be unstable or contain high-risk issues; App screens also show a **Beta** watermark, and it is excluded from in-app update checks.
 
 ::: tip Where the beta build comes from
-Beta builds are published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases). If your commit has not been built on the schedule yet, run `Nightly Build` manually from that repository's Actions page (global rate limit: once per hour), or wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time).
+Beta builds are published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases). If your commit has not been built on the schedule yet, wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time).
 :::
 
 ## 1. First Launch & Onboarding Guide

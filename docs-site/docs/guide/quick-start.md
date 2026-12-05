@@ -36,7 +36,7 @@ AiVerse 同时提供三个版本，用途不同，请按需要选择：
 - **测试版不推荐使用**：它每日定时构建服务器上的最新代码，用于验证最新版能否正常工作。但测试版版本号与正式版、预览版都不相同，不能正常维护和迭代，可能不稳定甚至存在高危问题；App 各页面还会显示 **Beta** 水印，且不参与应用内检查更新。
 
 ::: tip 测试版从哪来
-测试版发布到 [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases)。该 commit 尚未定时构建时，可在该仓库的 Actions 页手动运行 `Nightly Build`（全局限频，1 小时一次），或等下一个定时点（北京时间 0/6/12/18 点）。
+测试版发布到 [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases)。该 commit 尚未定时构建时，可等下一个定时点（北京时间 0/6/12/18 点）。
 :::
 
 ## 1. 配置 AI 供应商
