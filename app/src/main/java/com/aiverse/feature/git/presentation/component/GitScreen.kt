@@ -352,6 +352,7 @@ fun GitScreen(
                             onPull = {
                                 if (state.status?.hasChanges == true) showPullConfirm = true else viewModel.pull()
                             },
+                            onFetch = viewModel::fetch,
                             onPush = { viewModel.push(onPromptRenameMaster = { showMasterRenameConfirm = true }) },
                             onFileDiff = viewModel::loadWorktreeDiff,
                             onStagedFileDiff = viewModel::loadStagedDiff,

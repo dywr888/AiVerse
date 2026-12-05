@@ -2038,6 +2038,7 @@
     <string name="git_no_identity">No identity configured, cannot commit. Fill in user.name / user.email in "Credentials".</string>
     <string name="git_stage_all">Stage All</string>
     <string name="git_pull">Pull</string>
+    <string name="git_fetch">Fetch</string>
     <string name="git_push">Push</string>
     <string name="git_loading_branches">Loading branch list…</string>
     <string name="git_no_branches">No branches</string>

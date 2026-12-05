@@ -80,6 +80,7 @@ import compose.icons.feathericons.FileText
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Minus
 import compose.icons.feathericons.Plus
+import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.RotateCcw
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.UploadCloud
@@ -101,6 +102,7 @@ internal fun StatusTab(
     onUnstageAll: () -> Unit,
     onCommit: () -> Unit,
     onPull: () -> Unit,
+    onFetch: () -> Unit,
     onPush: () -> Unit,
     onFileDiff: (String) -> Unit,
     onStagedFileDiff: (String) -> Unit,
@@ -273,6 +275,13 @@ internal fun StatusTab(
                     icon = FeatherIcons.DownloadCloud,
                     enabled = !busy && hasRemote,
                     onClick = onPull,
+                    modifier = Modifier.weight(1f)
+                )
+                ActionButton(
+                    label = stringResource(R.string.git_fetch),
+                    icon = FeatherIcons.RefreshCw,
+                    enabled = !busy && hasRemote,
+                    onClick = onFetch,
                     modifier = Modifier.weight(1f)
                 )
                 ActionButton(

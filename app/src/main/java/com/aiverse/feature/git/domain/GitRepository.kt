@@ -517,6 +517,12 @@ class GitRepository @Inject constructor(
     suspend fun pull(): String = gitChecked("pull")
 
     /**
+     * 仅抓取远端 refs 刷新跟踪状态（ahead/behind 与分支列表），不合并、不动工作区文件（#479）。
+     * 凭据同样由容器 credential.helper 链兜底注入；失败由 [gitChecked] 据退出码抛错，上层 toast。
+     */
+    suspend fun fetch(): String = gitChecked("fetch")
+
+    /**
      * 推送：有上游则 `git push`；当前分支无上游时自动 `git push --set-upstream <remote> <branch>` 首推建关联，
      * 仿 Win/Mac git 客户端「首次推送自动建上游」体验，避免用户撞到 `fatal: has no upstream branch` 原始报错。
      * remote 取 `git remote` 首个（多 remote 默认第一；无 remote 已被上层 hasRemote 门控挡掉）；
