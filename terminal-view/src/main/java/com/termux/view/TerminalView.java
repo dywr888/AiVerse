@@ -410,7 +410,16 @@ public final class TerminalView extends View {
                 diag("IME: sendKeyEvent keyCode=" + event.getKeyCode()
                     + " action=" + event.getAction() + " deviceId=" + event.getDeviceId()
                     + " focused=" + hasFocus());
-                return super.sendKeyEvent(event);
+                // 部分输入法经 InputConnection 下发回车/退格/方向键时，终端 View 可能已失焦
+                // （横屏重组、IME 弹收后窗口重新获焦会清掉原生 View 焦点）。BaseInputConnection
+                // 默认不把 KeyEvent 按焦点转发回本 View，onKeyDown 因而收不到，表现为回车失灵。
+                // 事件既已到达绑定本 View 的连接，直接在本 View 上走按键处理链路，不依赖焦点派发。
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    onKeyDown(event.getKeyCode(), event);
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    onKeyUp(event.getKeyCode(), event);
+                }
+                return true;
             }
 
             @Override
@@ -1331,6 +1340,11 @@ public final class TerminalView extends View {
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         diag("onWindowFocusChanged hasWindowFocus=" + hasWindowFocus + " focused=" + hasFocus() + " focusOwner=" + focusOwnerName());
+        // 横屏重组 / IME 弹收后窗口重新获焦会清掉原生 View 焦点；这里在仍有窗口焦点时补回，
+        // 保证系统按键派发链与输入法状态落到终端视图。
+        if (hasWindowFocus && !hasFocus()) {
+            requestFocus();
+        }
     }
 
     @Override
