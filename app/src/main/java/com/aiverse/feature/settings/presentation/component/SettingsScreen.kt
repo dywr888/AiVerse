@@ -286,6 +286,8 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     initialSection: String = "",
     fromChat: Boolean = false,
+    /** 插件页初始 tab：`installed` 定位到已安装；空串沿用上次停留位置。 */
+    initialPluginTab: String = "",
     onStopAllAndCloseTerminal: () -> Unit = {},
     onRerunOnboarding: () -> Unit = {},
     onboardingStep: OnboardingStep? = null,
@@ -2044,6 +2046,7 @@ fun SettingsScreen(
                     }
                 }
                 SettingsSection.Plugins -> PluginSettingsSection(
+                    initialTab = if (initialPluginTab == "installed") 0 else null,
                     onImport = { pluginImportTrigger = it },
                     onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it }

@@ -58,7 +58,8 @@ class PluginUpdateChecker @Inject constructor(
     suspend fun check(): List<PendingPluginUpdate> = try {
         val installed = manager.plugins.value.associate { it.id to it.record.version }
         val languageTag = Locale.getDefault().toLanguageTag()
-        sourceRepository.sources.first().flatMap { source ->
+        // 只统计开启来源，与插件页商店口径一致：来源关闭时其插件不计入更新横幅（#476）。
+        sourceRepository.sources.first().filter { it.enabled }.flatMap { source ->
             val snapshot = try {
                 client.fetchIndex(source, forceRefresh = false)
             } catch (e: Exception) {
