@@ -180,10 +180,10 @@ class PluginIndexSourceRepository @Inject constructor(
 
     /** 开关一个来源；官方来源不可关闭。内置第三方与自定义来源的选择都会落盘。 */
     suspend fun setEnabled(id: String, enabled: Boolean) {
+        val current = sources.first().firstOrNull { it.id == id } ?: return
+        if (current.official) return
         updateStored { stored ->
             val persisted = stored.sources.firstOrNull { it.id == id }
-            val current = sources.first().firstOrNull { it.id == id } ?: return@updateStored stored
-            if (current.official) return@updateStored stored
             val nextEntry = StoredSource(
                 id = id,
                 name = current.name,
