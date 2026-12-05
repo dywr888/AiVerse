@@ -87,6 +87,15 @@ object PluginIndexDefaults {
             builtin = true,
             enabled = false,
             description = "xzyy03 维护的第三方 Nox 插件集合"
+        ),
+        PluginIndexSource(
+            id = "builtin.liulei92",
+            name = "Liulei92 插件仓库",
+            indexUrl = "https://raw.githubusercontent.com/liulei92/aiverse-plugins/main/index.json",
+            official = false,
+            builtin = true,
+            enabled = false,
+            description = "liulei92 维护的第三方 AiVerse 插件集合"
         )
     )
 }
