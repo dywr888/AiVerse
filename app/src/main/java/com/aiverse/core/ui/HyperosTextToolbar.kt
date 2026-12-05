@@ -146,9 +146,10 @@ fun HyperosTextContextMenu(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
         // 不可聚焦：浮层不抢宿主窗口焦点，避免宿主失焦触发 foundation 反复 hide/show 菜单（#472 回环）。
+        // 回环既已断开，这里放开点击外部关闭：点空白即收起菜单；返回键仍不拦截。
         properties = PopupProperties(
             focusable = false,
-            dismissOnClickOutside = false,
+            dismissOnClickOutside = true,
             dismissOnBackPress = false
         )
     ) {
