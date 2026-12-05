@@ -2,6 +2,7 @@ package com.aiverse.feature.plugins.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +79,7 @@ internal fun PluginChatHeaderMenuItems(
     }
 }
 
-/** 空态建议区里的插件入口卡片；样式与「新对话快捷入口」保持同一套圆角与底色。 */
+/** 空态建议区里的插件入口：横向 chip 流，图标 + 单行名称，放不下自动换行（#478）。 */
 @Composable
 internal fun PluginChatWelcomeEntries(
     entries: List<PluginUiEntry>,
@@ -90,51 +91,37 @@ internal fun PluginChatWelcomeEntries(
     if (entries.isEmpty()) return
     val visibleEntries = entries.take(MAX_WELCOME_ENTRIES)
     val t = LocalUIDensityTokens.current
-    Column(
+    FlowRow(
         modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
-        Text(
-            text = stringResource(R.string.plugins_slot_welcome_title),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         visibleEntries.forEach { entry ->
             val page = entry.page
+            val label = entry.title.resolve(languageTag).ifBlank { entry.pluginId }
             PressableSurface(
                 onClick = { if (page != null) onOpenPage(page) else onRunAction(entry) },
                 shape = RoundedCornerShape(t.cardCorner),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                contentPadding = PaddingValues(Spacing.md),
-                modifier = Modifier.fillMaxWidth()
+                contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     Icon(
                         imageVector = pluginPageIcon(entry.icon),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(t.scale(20))
+                        modifier = Modifier.size(t.scale(16))
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = entry.title.resolve(languageTag),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.plugins_ext_entry_subtitle, entry.pluginId),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
