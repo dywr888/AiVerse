@@ -415,6 +415,7 @@ internal fun PluginSettingsSection(
             downloadMirror = downloadMirror,
             onAddSource = viewModel::addIndexSource,
             onRemoveSource = viewModel::removeIndexSource,
+            onSetSourceEnabled = viewModel::setSourceEnabled,
             onClearSourceError = viewModel::clearSourceError,
             onSetDownloadMirror = viewModel::setDownloadMirror,
             onSetDevMode = viewModel::setDevMode,

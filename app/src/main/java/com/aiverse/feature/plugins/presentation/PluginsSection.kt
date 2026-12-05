@@ -1514,6 +1514,7 @@ internal fun PluginSettingsSheet(
     downloadMirror: String,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
+    onSetSourceEnabled: (String, Boolean) -> Unit,
     onClearSourceError: () -> Unit,
     onSetDownloadMirror: (String) -> Unit,
     onSetDevMode: (Boolean) -> Unit,
@@ -1545,6 +1546,7 @@ internal fun PluginSettingsSheet(
                 downloadMirror = downloadMirror,
                 onAddSource = onAddSource,
                 onRemoveSource = onRemoveSource,
+                onSetSourceEnabled = onSetSourceEnabled,
                 onClearSourceError = onClearSourceError,
                 onSetDownloadMirror = onSetDownloadMirror
             )
@@ -1571,6 +1573,7 @@ private fun PluginIndexSettingsSection(
     downloadMirror: String,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
+    onSetSourceEnabled: (String, Boolean) -> Unit,
     onClearSourceError: () -> Unit,
     onSetDownloadMirror: (String) -> Unit
 ) {
@@ -1616,6 +1619,7 @@ private fun PluginIndexSettingsSection(
             error = sourceError,
             onAddSource = onAddSource,
             onRemoveSource = onRemoveSource,
+            onSetSourceEnabled = onSetSourceEnabled,
             onClearError = onClearSourceError,
             onDismiss = { showSources = false }
         )

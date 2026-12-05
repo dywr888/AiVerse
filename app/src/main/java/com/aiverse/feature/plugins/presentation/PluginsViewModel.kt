@@ -527,7 +527,7 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 删除一个自定义索引来源；官方索引由仓库拒绝（[PluginSourceError.OFFICIAL_IMMUTABLE]）。 */
+    /** 删除一个自定义索引来源；官方 / 内置索引由仓库拒绝（[PluginSourceError.OFFICIAL_IMMUTABLE]）。 */
     fun removeIndexSource(url: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = indexSourceRepository.removeSource(url)
@@ -535,6 +535,13 @@ class PluginsViewModel @Inject constructor(
             if (result.isFailure) {
                 FileLogger.w(TAG, "删除插件源失败: ${result.exceptionOrNull()?.message}")
             }
+        }
+    }
+
+    /** 开关一个索引来源；内置第三方与自定义来源的选择都会持久化。 */
+    fun setSourceEnabled(id: String, enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            indexSourceRepository.setEnabled(id, enabled)
         }
     }
 

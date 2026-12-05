@@ -46,6 +46,7 @@ import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
+import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.dialogTextFieldColors
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
@@ -71,6 +72,7 @@ internal fun PluginSourceSheet(
     error: PluginSourceError?,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
+    onSetSourceEnabled: (String, Boolean) -> Unit,
     onClearError: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -80,6 +82,8 @@ internal fun PluginSourceSheet(
     var pendingUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // 待确认删除的来源：先弹确认框，确认后才真正移除。
     var pendingDelete by remember { mutableStateOf<PluginIndexSource?>(null) }
+    // 待确认启用的内置第三方来源：先弹隐私风险确认，确认后才真正开启。
+    var pendingEnable by remember { mutableStateOf<PluginIndexSource?>(null) }
 
     LaunchedEffect(sources, error) {
         val target = pendingUrl ?: return@LaunchedEffect
@@ -174,13 +178,20 @@ internal fun PluginSourceSheet(
                     if (index > 0) SettingsDivider()
                     SourceRow(
                         source = source,
-                        onRequestDelete = if (source.official) null else ({ pendingDelete = source })
+                        onRequestDelete = if (!source.official && !source.builtin) {
+                            { pendingDelete = source }
+                        } else null,
+                        onToggle = if (source.official) null else { enabled ->
+                            // 内置第三方首次开启需先确认隐私风险；自添来源直接生效。
+                            if (enabled && source.builtin) pendingEnable = source
+                            else onSetSourceEnabled(source.id, enabled)
+                        }
                     )
                 }
             }
 
-            // 空态：只剩官方索引时补一句引导，避免用户以为列表加载失败。
-            if (sources.none { !it.official }) {
+            // 空态：官方与内置第三方之外再无自添来源时补一句引导，避免用户以为列表加载失败。
+            if (sources.none { !it.official && !it.builtin }) {
                 Text(
                     text = stringResource(R.string.plugins_source_empty),
                     style = MaterialTheme.typography.bodySmall,
@@ -214,10 +225,39 @@ internal fun PluginSourceSheet(
             }
         )
     }
+
+    pendingEnable?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingEnable = null },
+            title = { Text(stringResource(R.string.plugins_source_enable_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.plugins_source_enable_confirm_message,
+                        target.name
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingEnable = null
+                    onSetSourceEnabled(target.id, true)
+                }) {
+                    Text(stringResource(R.string.plugins_source_enable_confirm_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingEnable = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
 }
 
 /**
- * 单个来源行：图标托盘 + 名称 / 地址两行；官方来源行尾显示官方徽标，自定义来源行尾是删除按钮。
+ * 单个来源行：图标托盘 + 名称 / 简介（无简介时回退地址）两行；官方来源行尾显示官方徽标，
+ * 内置第三方与自添来源行尾是启用开关，自添来源再附删除按钮。
  *
  * 尺寸沿用插件页列表行基线（托盘 t.scale(40) + Radius.sm、图标 t.scale(22)、行内 Spacing.md / Spacing.sm），
  * 不新增硬编码 dp。
@@ -225,7 +265,8 @@ internal fun PluginSourceSheet(
 @Composable
 private fun SourceRow(
     source: PluginIndexSource,
-    onRequestDelete: (() -> Unit)?
+    onRequestDelete: (() -> Unit)?,
+    onToggle: ((Boolean) -> Unit)?
 ) {
     val t = LocalUIDensityTokens.current
     val lockedDescription = stringResource(R.string.plugins_source_official_locked)
@@ -266,7 +307,7 @@ private fun SourceRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = source.indexUrl,
+                text = source.description ?: source.indexUrl,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -274,8 +315,8 @@ private fun SourceRow(
             )
         }
         Spacer(modifier = Modifier.width(Spacing.sm))
-        if (onRequestDelete == null) {
-            // 官方索引固定保留：用徽标替代删除按钮，读屏描述说明它不可删除。
+        if (onToggle == null) {
+            // 官方索引固定保留：用徽标替代开关，读屏描述说明它不可删除。
             McpPill(
                 text = stringResource(R.string.plugins_source_official),
                 textColor = MaterialTheme.semanticColors.onInfoContainer,
@@ -283,13 +324,16 @@ private fun SourceRow(
                 modifier = Modifier.semantics { contentDescription = lockedDescription }
             )
         } else {
-            IconButton(onClick = onRequestDelete) {
-                Icon(
-                    imageVector = FeatherIcons.Trash2,
-                    contentDescription = stringResource(R.string.common_delete),
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(t.scale(18))
-                )
+            AppSwitch(checked = source.enabled, onCheckedChange = onToggle)
+            if (onRequestDelete != null) {
+                IconButton(onClick = onRequestDelete) {
+                    Icon(
+                        imageVector = FeatherIcons.Trash2,
+                        contentDescription = stringResource(R.string.common_delete),
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(t.scale(18))
+                    )
+                }
             }
         }
     }

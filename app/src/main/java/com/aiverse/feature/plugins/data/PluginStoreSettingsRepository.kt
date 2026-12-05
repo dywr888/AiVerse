@@ -44,8 +44,8 @@ class PluginStoreSettingsRepository @Inject constructor(
     }
 
     companion object {
-        /** 默认 CDN 镜像（完整形态，含被代理的原始 GitHub 前缀）。 */
-        const val DEFAULT_DOWNLOAD_MIRROR = "https://cdn.gh-proxy.org/https://github.com/"
+        /** 默认 CDN 镜像前缀；留空时直连 GitHub。 */
+        const val DEFAULT_DOWNLOAD_MIRROR = "https://cdn.gh-proxy.com/"
         /** 备用 CDN 镜像，默认镜像失败后依次回退到它与直连。 */
         const val ALT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/https://github.com/"
 
@@ -57,7 +57,7 @@ class PluginStoreSettingsRepository @Inject constructor(
          * trim 后为空返回 null（直连）；否则找第 2 个 http(s) scheme 出现位置并截取到它之前，
          * 只有 1 个 scheme 则整体作为前缀，最后去掉尾斜杠。
          *
-         * 例：`https://cdn.gh-proxy.org/https://github.com/` → `https://cdn.gh-proxy.org`；
+         * 例：`https://cdn.gh-proxy.com/https://github.com/` → `https://cdn.gh-proxy.com`；
          * `https://myproxy.com/` → `https://myproxy.com`；空串 → null。
          */
         fun mirrorPrefix(value: String): String? {
