@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.aiverse.R
+import kotlin.math.abs
 
 /** 是否小米 / 红米 / POCO 系 ROM（HyperOS / MIUI）。 */
 fun isXiaomiRom(): Boolean {
@@ -60,8 +61,15 @@ class HyperosTextToolbar : TextToolbar {
     private var onPaste: (() -> Unit)? = null
     private var onSelectAll: (() -> Unit)? = null
 
+    /**
+     * 用户主动收起时记录的选区；同一选区后续因重排再来的 [showMenu] 请求直接忽略，
+     * 避免粘贴图片 / 追加附件 / 打预览抽屉等重排把已收起的菜单再顶回来（#475）。
+     */
+    private var suppressedRect: Rect? = null
+
     override val status: TextToolbarStatus
-        get() = if (menuVisible) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
+        // 抑制期间仍报 Shown：foundation 据此认为工具栏在，选区撤销时才会回调 [hide] 解除抑制。
+        get() = if (menuVisible || suppressedRect != null) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
 
     override fun showMenu(
         rect: Rect,
@@ -70,6 +78,13 @@ class HyperosTextToolbar : TextToolbar {
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?
     ) {
+        val suppressed = suppressedRect
+        if (suppressed != null && sameSelection(rect, suppressed)) {
+            // 同一选区的重复弹出请求（重排触发）：保持收起，不刷新浮层与回调。
+            return
+        }
+        // 新选区：解除抑制，正常弹出。
+        suppressedRect = null
         anchorRect = rect
         onCopy = onCopyRequested
         onCut = onCutRequested
@@ -79,11 +94,34 @@ class HyperosTextToolbar : TextToolbar {
     }
 
     override fun hide() {
+        // foundation 撤销选区：解除主动收起抑制。
+        suppressedRect = null
         menuVisible = false
         onCopy = null
         onCut = null
         onPaste = null
         onSelectAll = null
+    }
+
+    /**
+     * 用户主动收起（点空白 / 点菜单项）：记下当前选区做抑制，后续同一选区的重排不再弹回；
+     * 与 [hide] 的区别是保留抑制位，等 foundation 撤销选区或换选区后再解除。
+     */
+    internal fun dismiss() {
+        suppressedRect = if (anchorRect.width > 0f) anchorRect else null
+        menuVisible = false
+        onCopy = null
+        onCut = null
+        onPaste = null
+        onSelectAll = null
+    }
+
+    private fun sameSelection(a: Rect, b: Rect): Boolean {
+        val tol = 2f
+        return abs(a.left - b.left) <= tol &&
+            abs(a.top - b.top) <= tol &&
+            abs(a.right - b.right) <= tol &&
+            abs(a.bottom - b.bottom) <= tol
     }
 
     internal fun copy() = onCopy?.invoke()
