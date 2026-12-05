@@ -3,37 +3,31 @@ package com.aiverse.core.ui
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.aiverse.R
-import com.aiverse.core.theme.Spacing
-import compose.icons.FeatherIcons
-import compose.icons.feathericons.CheckSquare
-import compose.icons.feathericons.Clipboard
-import compose.icons.feathericons.Copy
-import compose.icons.feathericons.Image
-import compose.icons.feathericons.Scissors
 
 /** 是否小米 / 红米 / POCO 系 ROM（HyperOS / MIUI）。 */
 fun isXiaomiRom(): Boolean {
@@ -119,30 +113,65 @@ fun HyperosTextContextMenu(
 ) {
     if (!toolbar.menuVisible) return
 
+    // 直接用选区矩形（foundation 传入、窗口坐标系）定位：菜单是零尺寸占位，Popup 给出的
+    // anchorBounds 不可靠，键盘收起时碰巧贴住输入框，键盘弹出 / 全屏窗口压缩后会飘位（#472）。
+    val positionProvider = remember(toolbar.anchorRect) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize
+            ): IntOffset {
+                val anchor = toolbar.anchorRect
+                val popupW = popupContentSize.width
+                val popupH = popupContentSize.height
+
+                // 水平：贴选区左缘，右缘不超出窗口、左缘不越界。
+                val x = anchor.left.toInt()
+                    .coerceIn(0, (windowSize.width - popupW).coerceAtLeast(0))
+
+                // 垂直：优先放在选区上方，上方放不下再翻到下方。
+                val aboveY = anchor.top.toInt() - popupH
+                val belowY = anchor.bottom.toInt()
+                val y = if (aboveY >= 0) aboveY else belowY
+                    .coerceIn(0, (windowSize.height - popupH).coerceAtLeast(0))
+
+                return IntOffset(x, y)
+            }
+        }
+    }
+
     Popup(
-        alignment = Alignment.TopStart,
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
+        // 不可聚焦：浮层不抢宿主窗口焦点，避免宿主失焦触发 foundation 反复 hide/show 菜单（#472 回环）。
+        // 回环既已断开，这里放开点击外部关闭：点空白即收起菜单；返回键仍不拦截。
+        properties = PopupProperties(
+            focusable = false,
+            dismissOnClickOutside = true,
+            dismissOnBackPress = false
+        )
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-                .padding(vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         ) {
-            if (toolbar.canCopy) {
-                MenuRow(FeatherIcons.Copy, stringResource(R.string.common_copy), toolbar::copy, onDismiss)
-            }
             if (toolbar.canCut) {
-                MenuRow(FeatherIcons.Scissors, stringResource(R.string.common_cut), toolbar::cut, onDismiss)
+                MenuRow(stringResource(R.string.common_cut), toolbar::cut, onDismiss)
+            }
+            if (toolbar.canCopy) {
+                MenuRow(stringResource(R.string.common_copy), toolbar::copy, onDismiss)
             }
             if (toolbar.canPaste) {
-                MenuRow(FeatherIcons.Clipboard, stringResource(R.string.common_paste), toolbar::paste, onDismiss)
+                MenuRow(stringResource(R.string.common_paste), toolbar::paste, onDismiss)
             }
             if (toolbar.canSelectAll) {
-                MenuRow(FeatherIcons.CheckSquare, stringResource(R.string.file_browser_select_all), toolbar::selectAll, onDismiss)
+                MenuRow(stringResource(R.string.file_browser_select_all), toolbar::selectAll, onDismiss)
             }
             if (pasteImageLabel != null && onPasteImage != null) {
-                MenuRow(FeatherIcons.Image, pasteImageLabel, onPasteImage, onDismiss)
+                MenuRow(pasteImageLabel, onPasteImage, onDismiss)
             }
         }
     }
@@ -150,30 +179,23 @@ fun HyperosTextContextMenu(
 
 @Composable
 private fun MenuRow(
-    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .clickable {
-                onDismiss()
+                // 先执行动作再关菜单：onDismiss -> hide() 会清空复制/剪切/粘贴/全选回调，
+                // 若先 dismiss，动作回调已被置 null，等于空转（#472）。
                 onClick()
+                onDismiss()
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.width(16.dp)
-        )
-        Spacer(Modifier.width(Spacing.sm))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false
