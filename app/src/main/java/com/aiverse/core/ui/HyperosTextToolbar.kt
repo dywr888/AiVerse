@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,8 +24,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.aiverse.R
 import com.aiverse.core.theme.Spacing
@@ -119,10 +125,37 @@ fun HyperosTextContextMenu(
 ) {
     if (!toolbar.menuVisible) return
 
+    // 按选区矩形定位菜单：优先放在选区下方，下方放不下时翻到上方；水平贴齐选区左缘并夹住 parent 宽度。
+    // anchorRect 与 anchorBounds 同为窗口坐标系，这里换算成相对 parent 的偏移后再交给 Popup。
+    val anchor = toolbar.anchorRect
+    val positionProvider = remember(anchor) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize
+            ): IntOffset {
+                val parentWidth = anchorBounds.width.coerceAtLeast(0)
+                val maxX = (parentWidth - popupContentSize.width).coerceAtLeast(0)
+                val x = (anchor.left - anchorBounds.left).toInt().coerceIn(0, maxX)
+                val belowY = (anchor.bottom - anchorBounds.top).toInt()
+                val aboveY = (anchor.top - anchorBounds.top).toInt() - popupContentSize.height
+                val y = if (anchor.bottom + popupContentSize.height <= windowSize.height) belowY else aboveY
+                return IntOffset(x, y.coerceAtLeast(0))
+            }
+        }
+    }
+
     Popup(
-        alignment = Alignment.TopStart,
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
+        // 不可聚焦：浮层不抢宿主窗口焦点，避免宿主失焦触发 foundation 反复 hide/show 菜单（#472 回环）。
+        properties = PopupProperties(
+            focusable = false,
+            dismissOnClickOutside = false,
+            dismissOnBackPress = false
+        )
     ) {
         Column(
             modifier = Modifier
