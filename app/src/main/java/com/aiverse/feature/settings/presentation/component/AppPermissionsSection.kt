@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
+import com.aiverse.feature.phonecontrol.domain.VendorSettings
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Activity
 import compose.icons.feathericons.Bell
@@ -114,15 +115,14 @@ internal fun AppPermissionsSection(
                 title = stringResource(R.string.settings_permission_apk_install),
                 subtitle = stringResource(R.string.settings_permission_apk_install_desc),
                 onClick = {
-                    if (!apkInstallAllowed) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:${context.packageName}")
-                                )
+                    // 授权与否都可进入系统页查看 / 撤销，不再仅未授权时可点（#477）。
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${context.packageName}")
                             )
-                        }
+                        )
                     }
                 },
                 trailing = { PermissionStatusText(allowed = apkInstallAllowed) }
@@ -140,6 +140,9 @@ internal fun AppPermissionsSection(
                                 Manifest.permission.WRITE_EXTERNAL_STORAGE
                             )
                         )
+                    } else {
+                        // 已授权：跳应用详情页查看 / 撤销（Android 无公开的存储权限系统页）。
+                        OemAutoStartGuide.openAppDetails(context)
                     }
                 },
                 trailing = { PermissionStatusText(allowed = storageGranted) }
@@ -150,16 +153,8 @@ internal fun AppPermissionsSection(
                 title = stringResource(R.string.settings_permission_battery),
                 subtitle = stringResource(R.string.settings_permission_battery_desc),
                 onClick = {
-                    if (!batteryExempt) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    Uri.parse("package:${context.packageName}")
-                                )
-                            )
-                        }
-                    }
+                    // 授权与否都可进入：弹窗 → 电池优化列表 → 应用详情逐级兜底（#477）。
+                    VendorSettings.requestBatteryExempt(context)
                 },
                 trailing = { PermissionStatusText(allowed = batteryExempt) }
             )
@@ -176,15 +171,14 @@ internal fun AppPermissionsSection(
                 title = stringResource(R.string.settings_permission_overlay),
                 subtitle = stringResource(R.string.settings_permission_overlay_desc),
                 onClick = {
-                    if (!overlayAllowed) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}")
-                                )
+                    // 授权与否都可进入悬浮窗管理页查看 / 撤销（#477）。
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
                             )
-                        }
+                        )
                     }
                 },
                 trailing = { PermissionStatusText(allowed = overlayAllowed) }
@@ -193,7 +187,8 @@ internal fun AppPermissionsSection(
             val shizukuAction: (() -> Unit)? = when (shizukuState) {
                 ShizukuState.NOT_INSTALLED, ShizukuState.NOT_RUNNING -> onOpenShizuku
                 ShizukuState.PERMISSION_DENIED -> onRequestShizukuPermission
-                ShizukuState.READY -> null
+                // 已就绪：仍可点击进入应用详情查看 / 撤销，不再整行不可点（#477）。
+                ShizukuState.READY -> { { OemAutoStartGuide.openAppDetails(context) } }
             }
             SettingsRow(
                 icon = FeatherIcons.Terminal,
