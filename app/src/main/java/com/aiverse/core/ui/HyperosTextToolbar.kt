@@ -190,8 +190,10 @@ private fun MenuRow(
     Row(
         modifier = Modifier
             .clickable {
-                onDismiss()
+                // 先执行动作再关菜单：onDismiss -> hide() 会清空复制/剪切/粘贴/全选回调，
+                // 若先 dismiss，动作回调已被置 null，等于空转（#472）。
                 onClick()
+                onDismiss()
             }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
