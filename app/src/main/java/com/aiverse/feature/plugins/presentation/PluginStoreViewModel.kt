@@ -137,17 +137,17 @@ class PluginStoreViewModel @Inject constructor(
     private val _shareResult = MutableSharedFlow<Result<File>>(extraBufferCapacity = 1)
     val shareResult: SharedFlow<Result<File>> = _shareResult.asSharedFlow()
 
-    /** 来源地址列表变化时才重新拉取；markFetched 等只改时间戳的写入不会触发加载。 */
-    private var loadedUrls: List<String>? = null
+    /** 活动来源（开启状态）变化时才重新拉取；markFetched 等只改时间戳的写入不会触发加载。 */
+    private var loadedKey: List<String>? = null
     private var loadToken = 0
 
     init {
         viewModelScope.launch {
             sourceRepository.sources.collect { sources ->
                 _state.update { it.copy(sources = sources) }
-                val urls = sources.map { it.indexUrl }
-                if (urls != loadedUrls) {
-                    loadedUrls = urls
+                val activeKey = sources.filter { it.enabled }.map { "${it.id}:${it.enabled}" }
+                if (activeKey != loadedKey) {
+                    loadedKey = activeKey
                     loadAll(force = false)
                 }
             }
@@ -211,7 +211,7 @@ class PluginStoreViewModel @Inject constructor(
 
     /** 按来源顺序依次拉取，条目也按来源顺序叠加；单个来源失败时保留它上次的条目。 */
     private fun loadAll(force: Boolean) {
-        val sources = _state.value.sources
+        val sources = _state.value.sources.filter { it.enabled }
         if (sources.isEmpty()) return
         val token = ++loadToken
         _state.update { it.copy(loading = true, refreshing = it.items.isNotEmpty(), error = null) }
