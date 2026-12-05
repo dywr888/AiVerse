@@ -40,8 +40,8 @@ import com.termux.view.textselection.TextSelectionCursorController;
 /** View displaying and interacting with a {@link TerminalSession}. */
 public final class TerminalView extends View {
 
-    /** Log terminal view key and IME events. */
-    private static boolean TERMINAL_VIEW_KEY_LOGGING_ENABLED = false;
+    /** Log terminal view key and IME events. 诊断版临时打开，便于横屏输入排查。 */
+    private static boolean TERMINAL_VIEW_KEY_LOGGING_ENABLED = true;
 
     /** The currently displayed terminal session, whose emulator is {@link #mEmulator}. */
     public TerminalSession mTermSession;
@@ -235,6 +235,49 @@ public final class TerminalView extends View {
         this.mClient = client;
     }
 
+    /** 诊断日志：经客户端桥落盘，mClient 未就绪时静默跳过，避免空指针。 */
+    private void diag(String message) {
+        if (mClient != null) mClient.logInfo(LOG_TAG, message);
+    }
+
+    /** 诊断：根视图当前持焦组件的类名，空为 null，用于判断焦点是否被别的组件拿走。 */
+    private String focusOwnerName() {
+        View owner = getRootView().findFocus();
+        return owner == null ? "null" : owner.getClass().getSimpleName();
+    }
+
+    /** 诊断：记录当前默认输入法组件（包名/类名），便于区分不同 IME 的回车行为差异。 */
+    private String currentImeId() {
+        try {
+            String id = android.provider.Settings.Secure.getString(
+                getContext().getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            return id == null ? "?" : id;
+        } catch (Throwable t) {
+            return "err:" + t.getClass().getSimpleName();
+        }
+    }
+
+    /** 诊断：把不可见字符（换行/回车/制表/控制符）转义打印，避免回车 \n 在日志里被吞掉。 */
+    private String escapeText(CharSequence text) {
+        if (text == null) return "null";
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default:
+                    if (c < 32 || c == 127) {
+                        sb.append("\\u").append(String.format("%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+            }
+        }
+        return sb.toString();
+    }
+
     /**
      * Sets whether terminal view key logging is enabled or not.
      *
@@ -253,6 +296,7 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
+        diag("attachSession: session=" + session + " hash=" + System.identityHashCode(session));
         mTopRow = 0;
 
         mTermSession = session;
@@ -302,6 +346,13 @@ public final class TerminalView extends View {
         // keyboard on Android TV (see https://github.com/termux/termux-app/issues/221).
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
+        diag("onCreateInputConnection: selected=" + mClient.isTerminalViewSelected()
+            + " enforceChar=" + mClient.shouldEnforceCharBasedInput()
+            + " inputType=0x" + Integer.toHexString(outAttrs.inputType)
+            + " imeOptions=0x" + Integer.toHexString(outAttrs.imeOptions)
+            + " focused=" + hasFocus() + " windowFocus=" + hasWindowFocus()
+            + " focusOwner=" + focusOwnerName() + " ime=" + currentImeId());
+
         return new BaseInputConnection(this, true) {
 
             @Override
@@ -317,7 +368,7 @@ public final class TerminalView extends View {
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
-                    mClient.logInfo(LOG_TAG, "IME: commitText(\"" + text + "\", " + newCursorPosition + ")");
+                    mClient.logInfo(LOG_TAG, "IME: commitText(\"" + escapeText(text) + "\", " + newCursorPosition + ")");
                 }
                 super.commitText(text, newCursorPosition);
 
@@ -330,6 +381,14 @@ public final class TerminalView extends View {
             }
 
             @Override
+            public boolean setComposingText(CharSequence text, int newCursorPosition) {
+                if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
+                    mClient.logInfo(LOG_TAG, "IME: setComposingText(\"" + escapeText(text) + "\", " + newCursorPosition + ")");
+                }
+                return super.setComposingText(text, newCursorPosition);
+            }
+
+            @Override
             public boolean deleteSurroundingText(int leftLength, int rightLength) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
                     mClient.logInfo(LOG_TAG, "IME: deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
@@ -338,6 +397,41 @@ public final class TerminalView extends View {
                 KeyEvent deleteKey = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL);
                 for (int i = 0; i < leftLength; i++) sendKeyEvent(deleteKey);
                 return super.deleteSurroundingText(leftLength, rightLength);
+            }
+
+            @Override
+            public boolean performEditorAction(int actionId) {
+                diag("IME: performEditorAction(actionId=" + actionId + ") focused=" + hasFocus());
+                return super.performEditorAction(actionId);
+            }
+
+            @Override
+            public boolean sendKeyEvent(KeyEvent event) {
+                diag("IME: sendKeyEvent keyCode=" + event.getKeyCode()
+                    + " action=" + event.getAction() + " deviceId=" + event.getDeviceId()
+                    + " focused=" + hasFocus());
+                // 部分输入法经 InputConnection 下发回车/退格/方向键时，终端 View 可能已失焦
+                // （横屏重组、IME 弹收后窗口重新获焦会清掉原生 View 焦点）。BaseInputConnection
+                // 默认不把 KeyEvent 按焦点转发回本 View，onKeyDown 因而收不到，表现为回车失灵。
+                // 事件既已到达绑定本 View 的连接，直接在本 View 上走按键处理链路，不依赖焦点派发。
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    onKeyDown(event.getKeyCode(), event);
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    onKeyUp(event.getKeyCode(), event);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean commitCompletion(android.view.inputmethod.CompletionInfo text) {
+                diag("IME: commitCompletion(" + (text == null ? "null" : text.getText()) + ")");
+                return super.commitCompletion(text);
+            }
+
+            @Override
+            public boolean performPrivateCommand(String action, android.os.Bundle data) {
+                diag("IME: performPrivateCommand(action=" + action + ")");
+                return super.performPrivateCommand(action, data);
             }
 
             void sendTextToTerminal(CharSequence text) {
@@ -554,6 +648,13 @@ public final class TerminalView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         if (mEmulator == null) return true;
         final int action = event.getAction();
+
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            diag("onTouchEvent action=" + action + " x=" + (int) event.getX() + " y=" + (int) event.getY()
+                + " source=" + event.getSource() + " selecting=" + isSelectingText()
+                + " focused=" + hasFocus() + " focusOwner=" + focusOwnerName()
+                + " w=" + getWidth() + " h=" + getHeight());
+        }
 
         if (isSelectingText()) {
             updateFloatingToolbarVisibility(event);
@@ -893,6 +994,7 @@ public final class TerminalView extends View {
      */
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        diag("onSizeChanged w=" + w + " h=" + h + " oldw=" + oldw + " oldh=" + oldh);
         updateSize();
     }
 
@@ -900,11 +1002,15 @@ public final class TerminalView extends View {
     public void updateSize() {
         int viewWidth = getWidth();
         int viewHeight = getHeight();
-        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
+        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) {
+            diag("updateSize 早退: w=" + viewWidth + " h=" + viewHeight + " session=" + (mTermSession != null));
+            return;
+        }
 
         // Set to 80 and 24 if you want to enable vttest.
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
         int newRows = Math.max(4, (viewHeight - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
+        diag("updateSize: " + viewWidth + "x" + viewHeight + " -> " + newColumns + "x" + newRows);
 
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
             mTermSession.updateSize(newColumns, newRows);
@@ -1231,8 +1337,20 @@ public final class TerminalView extends View {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        diag("onWindowFocusChanged hasWindowFocus=" + hasWindowFocus + " focused=" + hasFocus() + " focusOwner=" + focusOwnerName());
+        // 横屏重组 / IME 弹收后窗口重新获焦会清掉原生 View 焦点；这里在仍有窗口焦点时补回，
+        // 保证系统按键派发链与输入法状态落到终端视图。
+        if (hasWindowFocus && !hasFocus()) {
+            requestFocus();
+        }
+    }
+
+    @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        diag("onAttachedToWindow focused=" + hasFocus() + " windowFocus=" + hasWindowFocus());
 
         if (mTextSelectionCursorController != null) {
             getViewTreeObserver().addOnTouchModeChangeListener(mTextSelectionCursorController);
@@ -1242,6 +1360,7 @@ public final class TerminalView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        diag("onDetachedFromWindow");
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception
