@@ -113,8 +113,9 @@ fun HyperosTextContextMenu(
 ) {
     if (!toolbar.menuVisible) return
 
-    // 锚定输入框所在的父布局定位菜单：优先放在其下方，下方放不下时翻到上方；水平贴齐父布局左缘。
-    val positionProvider = remember {
+    // 直接用选区矩形（foundation 传入、窗口坐标系）定位：菜单是零尺寸占位，Popup 给出的
+    // anchorBounds 不可靠，键盘收起时碰巧贴住输入框，键盘弹出 / 全屏窗口压缩后会飘位（#472）。
+    val positionProvider = remember(toolbar.anchorRect) {
         object : PopupPositionProvider {
             override fun calculatePosition(
                 anchorBounds: IntRect,
@@ -122,14 +123,21 @@ fun HyperosTextContextMenu(
                 layoutDirection: LayoutDirection,
                 popupContentSize: IntSize
             ): IntOffset {
-                val x = 0
-                val fitsBelow = anchorBounds.bottom + popupContentSize.height <= windowSize.height
-                val y = if (fitsBelow) {
-                    anchorBounds.bottom
-                } else {
-                    anchorBounds.top - popupContentSize.height
-                }
-                return IntOffset(x, y.coerceAtLeast(0))
+                val anchor = toolbar.anchorRect
+                val popupW = popupContentSize.width
+                val popupH = popupContentSize.height
+
+                // 水平：贴选区左缘，右缘不超出窗口、左缘不越界。
+                val x = anchor.left.toInt()
+                    .coerceIn(0, (windowSize.width - popupW).coerceAtLeast(0))
+
+                // 垂直：优先放在选区上方，上方放不下再翻到下方。
+                val aboveY = anchor.top.toInt() - popupH
+                val belowY = anchor.bottom.toInt()
+                val y = if (aboveY >= 0) aboveY else belowY
+                    .coerceIn(0, (windowSize.height - popupH).coerceAtLeast(0))
+
+                return IntOffset(x, y)
             }
         }
     }
