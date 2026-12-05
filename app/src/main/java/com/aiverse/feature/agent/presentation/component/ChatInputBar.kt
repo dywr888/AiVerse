@@ -39,8 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.contextmenu.builder.item
-import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -77,6 +76,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
@@ -111,6 +111,9 @@ import com.aiverse.core.theme.LocalChatInputStyle
 import com.aiverse.core.theme.chatPanelSurface
 import com.aiverse.core.ui.expandEnter
 import com.aiverse.core.ui.expandExit
+import com.aiverse.core.ui.HyperosTextContextMenu
+import com.aiverse.core.ui.HyperosTextToolbar
+import com.aiverse.core.ui.isXiaomiRom
 import com.aiverse.core.ui.rememberImeBottomInset
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.feature.onboarding.domain.OnboardingStep
@@ -168,9 +171,6 @@ import kotlinx.coroutines.launch
  *  实际值在 [ChatInputBar] 内按密度令牌缩放。 */
 private const val INPUT_FIELD_MIN_HEIGHT_BASE_DP = 36
 private const val INPUT_FIELD_MAX_HEIGHT_BASE_DP = 140
-
-/** 长按菜单里「粘贴图片」项的稳定 key（issue #432）：同一菜单内唯一即可。 */
-private const val PASTE_IMAGE_CONTEXT_MENU_KEY = "paste_image"
 
 /**
  * 输入框快捷栏的一个可开关项插槽：供可见按钮渲染与溢出菜单（图标+文字）复用。
@@ -293,6 +293,9 @@ internal fun ChatInputBar(
     var showFullScreenInput by remember { mutableStateOf(false) }
     // 粘贴剪贴板图片（issue #432）：长按菜单项文字在组合期先取好，菜单 lambda 不是 Composable 作用域。
     val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
+    // HyperOS/MIUI 上用自绘工具栏替代平台 ActionMode，规避 miuix 崩溃后菜单残留关不掉（#466）。
+    val hyperosToolbar = remember { HyperosTextToolbar() }
+    val useHyperosTextToolbar = remember { isXiaomiRom() }
     // 输入框是否聚焦：兜底的剪贴板监听只在聚焦时注册，避免在后台乱弹抽屉。
     var hasInputFocus by remember { mutableStateOf(false) }
     val inputContext = LocalContext.current
@@ -673,55 +676,55 @@ internal fun ChatInputBar(
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.Top
                 ) {
-                    TextField(
-                        value = inputFieldValue,
-                        onValueChange = { new ->
-                            inputFieldValue = new
-                            onValueChange(new.text)
-                        },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = LocalInputFontSizeSp.current.sp
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = inputFieldMinHeight, max = inputFieldMaxHeight)
-                            .onFocusChanged { hasInputFocus = it.isFocused }
-                            // 长按菜单入口（主）：纯图片剪贴板不含 text/*，系统默认「粘贴」项压根不出现，
-                            // 这里补一个自定义项把图片落盘成附件。
-                            .appendTextContextMenuComponents {
-                                item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
-                                    // 先关菜单再执行：不关的话菜单浮层会盖住预览抽屉/提示，看起来像「点了没反应」。
-                                    // close() 后把粘贴动作延到下一帧，避免紧接着的预览抽屉/Toast 抢焦点，
-                                    // 导致菜单浮层尚未收起就被后续重组压住而残留（issue #448）。
-                                    close()
-                                    view.post { onPasteImageFromMenu() }
-                                }
+                    CompositionLocalProvider(
+                        LocalTextToolbar provides (if (useHyperosTextToolbar) hyperosToolbar else LocalTextToolbar.current)
+                    ) {
+                        TextField(
+                            value = inputFieldValue,
+                            onValueChange = { new ->
+                                inputFieldValue = new
+                                onValueChange(new.text)
                             },
-                        placeholder = {
-                            Text(
-                                stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = LocalInputFontSizeSp.current.sp
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = inputFieldMinHeight, max = inputFieldMaxHeight)
+                                .onFocusChanged { hasInputFocus = it.isFocused },
+                            placeholder = {
+                                Text(
+                                    stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            enabled = true,
+                            keyboardOptions = if (enterToSend) {
+                                KeyboardOptions(imeAction = ImeAction.Send)
+                            } else {
+                                KeyboardOptions(imeAction = ImeAction.Default)
+                            },
+                            keyboardActions = if (enterToSend) {
+                                KeyboardActions(onSend = { onSend() })
+                            } else {
+                                KeyboardActions.Default
+                            },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                disabledContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent
                             )
-                        },
-                        enabled = true,
-                        keyboardOptions = if (enterToSend) {
-                            KeyboardOptions(imeAction = ImeAction.Send)
-                        } else {
-                            KeyboardOptions(imeAction = ImeAction.Default)
-                        },
-                        keyboardActions = if (enterToSend) {
-                            KeyboardActions(onSend = { onSend() })
-                        } else {
-                            KeyboardActions.Default
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            disabledContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent
                         )
+                    }
+
+                    HyperosTextContextMenu(
+                        toolbar = hyperosToolbar,
+                        pasteImageLabel = pasteImageLabel,
+                        onPasteImage = { view.post { onPasteImageFromMenu() } },
+                        onDismiss = { hyperosToolbar.hide() }
                     )
 
                     Column(
@@ -1326,6 +1329,8 @@ private fun FullScreenInputDialog(
 
         val imeInset = rememberImeBottomInset()
         val focusRequester = remember { FocusRequester() }
+        val hyperosToolbar = remember { HyperosTextToolbar() }
+        val useHyperosTextToolbar = remember { isXiaomiRom() }
         // 打开即聚焦，键盘不停，可以接着往下写。
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
         // 全屏输入与底部输入框保持一致的「粘贴图片」入口；菜单项文字在组合期取好。
@@ -1362,34 +1367,38 @@ private fun FullScreenInputDialog(
                     }
                 }
 
-                TextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .appendTextContextMenuComponents {
-                            item(key = PASTE_IMAGE_CONTEXT_MENU_KEY, label = pasteImageLabel) {
-                                // close() 后延一帧再粘贴，避免预览抽屉/Toast 抢焦点导致菜单浮层残留（#448）。
-                                close()
-                                view.post { onPasteImageFromMenu() }
-                            }
+                CompositionLocalProvider(
+                    LocalTextToolbar provides (if (useHyperosTextToolbar) hyperosToolbar else LocalTextToolbar.current)
+                ) {
+                    TextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .focusRequester(focusRequester),
+                        placeholder = {
+                            Text(
+                                placeholder,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         },
-                    placeholder = {
-                        Text(
-                            placeholder,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
                         )
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
                     )
+                }
+
+                HyperosTextContextMenu(
+                    toolbar = hyperosToolbar,
+                    pasteImageLabel = pasteImageLabel,
+                    onPasteImage = { view.post { onPasteImageFromMenu() } },
+                    onDismiss = { hyperosToolbar.hide() }
                 )
             }
         }
