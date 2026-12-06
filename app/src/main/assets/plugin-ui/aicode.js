@@ -305,6 +305,7 @@
         var params = { text: String(text) };
         if (options && options.sessionId != null) params.sessionId = String(options.sessionId);
         if (options && options.append != null) params.append = !!options.append;
+        if (options && options.at != null) params.at = String(options.at);
         return call('chat.setDraft', params);
       },
       stop: function (sessionId) {

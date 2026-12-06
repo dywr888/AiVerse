@@ -998,6 +998,8 @@ fun AIChatPanel(
     val fileMentionState by viewModel.fileMentionState.collectAsStateWithLifecycle()
 
     val inputText by viewModel.inputDraft.collectAsStateWithLifecycle()
+    val draftInsertSignal by viewModel.draftInsertSignal.collectAsStateWithLifecycle()
+    val draftInsertText by viewModel.draftInsertText.collectAsStateWithLifecycle()
     // 输入 "/" 打开命令菜单时重扫技能，反映磁盘上技能的增删改。
     LaunchedEffect(inputText) {
         if (inputText == "/") viewModel.refreshSlashCommands()
@@ -2816,6 +2818,8 @@ fun AIChatPanel(
                 modelSheetOpenSignal = modelSheetSignal,
                 thinkingSheetOpenSignal = thinkingSheetSignal,
                 folderSheetOpenSignal = folderSheetSignal,
+                draftInsertSignal = draftInsertSignal,
+                draftInsertText = draftInsertText,
                 onSelectModelInOnboarding = onSelectModelInOnboarding,
                 onModelSheetDismiss = onDismissModelSheetInOnboarding,
                 onOpenProviders = onOpenProviders,

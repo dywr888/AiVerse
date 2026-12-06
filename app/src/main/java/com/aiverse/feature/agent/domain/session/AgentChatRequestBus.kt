@@ -19,11 +19,16 @@ sealed interface AgentChatRequest {
     /** 把 [sessionId] 切换为聊天页当前会话。 */
     data class Select(val sessionId: String) : AgentChatRequest
 
-    /** 把文本写入 [sessionId] 的输入框草稿；[sessionId] 为空表示当前会话，[append] 为 true 时追加。 */
+    /**
+     * 把文本写入 [sessionId] 的输入框草稿；[sessionId] 为空表示当前会话。
+     * [append] 为 true 时追加到末尾；[insertAtCursor] 为 true 时在当前光标/选区处插入，
+     * 有选区则替换选区，写完光标停在插入内容末尾（仅当前会话有光标上下文时可用）。
+     */
     data class SetDraft(
         val sessionId: String?,
         val text: String,
-        val append: Boolean = false
+        val append: Boolean = false,
+        val insertAtCursor: Boolean = false
     ) : AgentChatRequest
 
     /** 删除会话及其消息；由聊天页负责取消在途任务与清理运行时状态。 */
