@@ -525,7 +525,6 @@
     <string name="plugins_update">Update</string>
     <string name="plugins_installed_latest">Installed</string>
     <string name="plugins_updated">Updated %1$s</string>
-    <string name="plugins_ext_entry_subtitle">Plugin %1$s</string>
     <string name="plugins_slot_welcome_title">Plugin entries</string>
     <string name="plugins_slot_action_confirm_title">Plugin action</string>
     <string name="plugins_slot_action_confirm_message">Run &quot;%1$s&quot;?</string>
