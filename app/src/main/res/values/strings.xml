@@ -525,7 +525,6 @@
     <string name="plugins_update">更新</string>
     <string name="plugins_installed_latest">已安装</string>
     <string name="plugins_updated">已更新 %1$s</string>
-    <string name="plugins_ext_entry_subtitle">插件 %1$s</string>
     <string name="plugins_slot_welcome_title">插件入口</string>
     <string name="plugins_slot_action_confirm_title">插件操作</string>
     <string name="plugins_slot_action_confirm_message">确定要执行「%1$s」吗？</string>
