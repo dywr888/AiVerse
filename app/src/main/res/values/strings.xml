@@ -2038,6 +2038,7 @@
     <string name="git_no_identity">未配置署名，无法提交。请在「凭据」页填写 user.name 与 user.email。</string>
     <string name="git_stage_all">暂存全部</string>
     <string name="git_pull">拉取</string>
+    <string name="git_fetch">获取</string>
     <string name="git_push">推送</string>
     <string name="git_loading_branches">正在加载分支列表…</string>
     <string name="git_no_branches">暂无分支</string>

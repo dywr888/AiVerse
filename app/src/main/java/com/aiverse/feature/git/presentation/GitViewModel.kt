@@ -565,6 +565,15 @@ class GitViewModel @Inject constructor(
         }
         runAction(R.string.git_pull, { repository.pull() })
     }
+
+    /** 仅抓取远端刷新 ahead/behind 与分支列表，不合并、不改工作区（#479）。 */
+    fun fetch() {
+        if (!_state.value.hasRemote) {
+            _state.update { it.copy(toast = context.getString(R.string.git_toast_no_remote_pull)) }
+            return
+        }
+        runAction(R.string.git_fetch, { repository.fetch() })
+    }
     fun push(onPromptRenameMaster: () -> Unit = {}) {
         if (!_state.value.hasRemote) {
             _state.update { it.copy(toast = context.getString(R.string.git_toast_no_remote_push)) }
