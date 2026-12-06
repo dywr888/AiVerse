@@ -1299,7 +1299,7 @@ fun AppNavigation(
                                     },
                                     pluginUpdateCount = pendingPluginUpdates.size,
                                     onOpenPlugins = {
-                                        navController.navigate("settings?section=plugins&from=chat")
+                                        navController.navigate("settings?section=plugins&from=chat&tab=installed")
                                         if (!permanentDrawer) scope.launch { drawerState.close() }
                                     },
                                     onDismissPluginUpdate = { pluginUpdateNotifier.dismiss() },
@@ -1340,14 +1340,16 @@ fun AppNavigation(
                 }
             }
             composable(
-                route = "settings?section={section}&from={from}",
+                route = "settings?section={section}&from={from}&tab={tab}",
                 arguments = listOf(
                     navArgument("section") { type = NavType.StringType; defaultValue = "" },
-                    navArgument("from") { type = NavType.StringType; defaultValue = "" }
+                    navArgument("from") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("tab") { type = NavType.StringType; defaultValue = "" }
                 )
             ) { backStackEntry ->
                 val sectionArg = backStackEntry.arguments?.getString("section").orEmpty()
                 val fromChat = backStackEntry.arguments?.getString("from") == "chat"
+                val pluginTabArg = backStackEntry.arguments?.getString("tab").orEmpty()
                 // 设置页主菜单按系统返回：与顶栏返回一致（回聊天页；聊天快捷入口进来的直接回聊天不弹抽屉）。
                 // 子 section 的返回由 SettingsScreen 内部 BackHandler 优先处理（回父菜单）。
                 BackHandler {
@@ -1361,6 +1363,7 @@ fun AppNavigation(
                     viewModel = settingsViewModel,
                     initialSection = sectionArg,
                     fromChat = fromChat,
+                    initialPluginTab = pluginTabArg,
                     onNavigateBack = {
                         navController.popBackStack()
                         // 从聊天快捷入口进设置页时，返回直接回聊天页，不弹抽屉。

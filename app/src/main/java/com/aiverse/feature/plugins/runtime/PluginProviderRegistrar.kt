@@ -1,13 +1,19 @@
 package com.aiverse.feature.plugins.runtime
 
+import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.settings.domain.model.AIProviderConfig
 import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 把启用插件声明的提供商注册成普通提供商记录，插件停用或卸载时删除。
@@ -25,11 +31,34 @@ class PluginProviderRegistrar @Inject constructor(
     private val providerRepository: AIProviderRepository
 ) {
 
+    private val started = AtomicBoolean(false)
+
+    /**
+     * 应用级启动：监听 plugins 流，全量校正各插件的提供商注册。启动时自愈（重启后条目不丢），
+     * 启停/重装由流驱动，不依赖插件页 ViewModel 协程存活（避免页面退出被取消导致只删不插，#474）。
+     */
+    fun start(scope: CoroutineScope) {
+        if (!started.compareAndSet(false, true)) return
+        scope.launch {
+            withContext(Dispatchers.IO) { pluginManager.ensureLoaded() }
+            pluginManager.plugins.collect { plugins ->
+                plugins.forEach { plugin ->
+                    runCatching {
+                        if (plugin.isActive) sync(plugin.id) else removeAll(plugin.id)
+                    }.onFailure { FileLogger.e(TAG, "校正插件提供商失败: ${plugin.id}", it) }
+                }
+            }
+        }
+    }
+
     /** 与插件当前清单对齐：新增缺失的提供商，移除不再声明的提供商。 */
     suspend fun sync(pluginId: String) {
         pluginManager.ensureLoaded()
         val plugin = pluginManager.plugins.value.firstOrNull { it.id == pluginId }
-        val providers = plugin?.takeIf { it.isActive }?.content?.providers.orEmpty()
+        // 插件尚未就绪（未安装 / 未启用 / 清单或内容缺失）：拿不到可靠清单，保留已有条目，
+        // 不能按空清单把已注册提供商当成 stale 删掉（#474）。
+        if (plugin == null || !plugin.isActive) return
+        val providers = plugin.content?.providers.orEmpty()
         val existing = pluginProviderIds(pluginId)
         val wanted = providers.map { PluginProviderIds.idOf(pluginId, it.localId) }.toSet()
 
@@ -66,6 +95,8 @@ class PluginProviderRegistrar @Inject constructor(
             .filter { PluginProviderIds.pluginIdOf(it) == pluginId }
 
     companion object {
+        private const val TAG = "PluginProviderRegistrar"
+
         /** 插件服务自行处理上游凭据；占位值只用于通过宿主适配器的 Key 检查。 */
         const val PLACEHOLDER_API_KEY = "plugin"
 

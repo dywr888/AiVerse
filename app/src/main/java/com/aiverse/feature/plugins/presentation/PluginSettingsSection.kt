@@ -86,6 +86,8 @@ import java.io.File
  */
 @Composable
 internal fun PluginSettingsSection(
+    /** 强制初始 tab 索引；null 沿用上次停留位置。 */
+    initialTab: Int? = null,
     onImport: (() -> Unit) -> Unit = {},
     onOpenSettings: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
@@ -118,7 +120,7 @@ internal fun PluginSettingsSection(
     var selectedStoreItem by remember { mutableStateOf<PluginStoreItem?>(null) }
     var selectedDevProject by remember { mutableStateOf<PluginDevProject?>(null) }
     // 记住插件列表当前 tab：从商店详情返回时恢复到商店（page 2）而非已安装（page 0）。
-    var pluginsTab by rememberSaveable { mutableIntStateOf(0) }
+    var pluginsTab by rememberSaveable { mutableIntStateOf(initialTab ?: 0) }
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::import)
     }

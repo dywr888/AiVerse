@@ -724,7 +724,7 @@ internal fun ChatInputBar(
                         toolbar = hyperosToolbar,
                         pasteImageLabel = pasteImageLabel,
                         onPasteImage = { view.post { onPasteImageFromMenu() } },
-                        onDismiss = { hyperosToolbar.hide() }
+                        onDismiss = { hyperosToolbar.dismiss() }
                     )
 
                     Column(
@@ -1398,7 +1398,7 @@ private fun FullScreenInputDialog(
                     toolbar = hyperosToolbar,
                     pasteImageLabel = pasteImageLabel,
                     onPasteImage = { view.post { onPasteImageFromMenu() } },
-                    onDismiss = { hyperosToolbar.hide() }
+                    onDismiss = { hyperosToolbar.dismiss() }
                 )
             }
         }
