@@ -7,27 +7,27 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="https://camo.githubusercontent.com/4ca80c88a74fa4feca87209de443194ed0cc03f310eb2c1d2d145943ada3aeeb/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4b6f746c696e2d3746353246463f7374796c653d666c61742d737175617265266c6f676f3d6b6f746c696e266c6f676f436f6c6f723d7768697465" alt="Kotlin" height="20" />
+    <a href="LICENSE"><img src="docs/badges/license.png" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="docs/badges/platform-android.png" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.png" alt="Kotlin" height="20" />
   </p>
 </p>
 
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/home.png" alt="AiVerse 主页 - AI 对话界面，支持代码生成与 Markdown 渲染" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/git.png" alt="AiVerse Git 集成 - 可视化提交记录与分支管理" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/home.webp" alt="AiVerse 主页 - AI 对话界面，带余额与用量面板" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/git.webp" alt="AiVerse Git 集成 - 可视化提交记录与分支管理" width="270"/></td>
     </tr>
     <tr>
       <td align="center">主页 · AI 对话</td>
       <td align="center">Git · 提交历史</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/container.png" alt="AiVerse 容器设置 - 容器镜像管理" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/models.png" alt="AiVerse 模型列表 - 多供应商模型管理" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/models.webp" alt="AiVerse 模型列表 - 多供应商模型管理与测试" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/container.webp" alt="AiVerse 容器设置 - 容器镜像管理" width="270"/></td>
     </tr>
     <tr>
-      <td align="center">容器 · 镜像管理</td>
       <td align="center">模型 · 列表配置</td>
+      <td align="center">容器 · 镜像管理</td>
     </tr>
   </table>
 </p>
