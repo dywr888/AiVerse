@@ -1033,7 +1033,12 @@ class PluginsViewModel @Inject constructor(
         const val TAG = "PluginsViewModel"
         const val DEV_RELOAD_DEBOUNCE_MS = 500L
         const val SETTINGS_SAVE_DEBOUNCE_MS = 500L
-        const val ACTION_TIMEOUT_MS = 10_000L
+        /**
+         * 槽位动作（`ui.invoke`）超时。与插件工具调用（`PluginRuntimeManager.TOOL_TIMEOUT_MS`）对齐：
+         * 动作里可以调 `host.askUser.pick` / `host.sessions.requestQuestion` 这类等待用户交互的接口，
+         * 留给 10 秒会在面板还在显示时就把调用判超时（#523）。
+         */
+        const val ACTION_TIMEOUT_MS = 120_000L
 
         /** 构建产物类目录不参与开发目录监听，避免一次编译触发整批重扫。 */
         val DEV_IGNORED_NAMES = setOf(".git", "node_modules", ".venv", "__pycache__", ".idea")
