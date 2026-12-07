@@ -227,6 +227,7 @@ internal fun ChatInputBar(
     onFileMentionDismiss: () -> Unit = {},
     matchFileMentions: (String) -> List<String> = { emptyList() },
     queuedRequests: List<QueuedRequest> = emptyList(),
+    isStoppingPreviousRun: Boolean = false,
     onRemoveQueued: (String) -> Unit = {},
     onMoveQueued: (Int, Int) -> Unit = { _, _ -> },
     onEditQueued: (QueuedRequest) -> Unit = {},
@@ -602,6 +603,7 @@ internal fun ChatInputBar(
                 QueuedRequestPanel(
                     queuedRequests = queuedRequests,
                     sessionId = sessionId,
+                    isStopping = isStoppingPreviousRun,
                     forceCollapse = forceCollapseDashboard,
                     onRemoveQueued = onRemoveQueued,
                     onMoveQueued = onMoveQueued,

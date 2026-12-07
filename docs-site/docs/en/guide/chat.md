@@ -190,7 +190,7 @@ The input box remains usable while the AI works. Typing content and tapping the 
 -   **Drag to reorder**: press and hold the drag handle (☰) on the left of each row and drag up or down to adjust the execution order of queued messages.
 -   **Edit**: tap the pencil icon on a row to modify that message's content; it updates once confirmed.
 -   **Insert immediately**: tapping the lightning icon on a row sends that message immediately to the working AI — rather than waiting for the current round to end, it's injected directly into the tool results the AI is currently processing, letting it adjust within that round per the new content. If the AI isn't calling tools in the current round (outputting plain text), it's sent as the next one at the end of the round.
--   Tapping "Stop" skips the current round and immediately executes the next one in the queue.
+-   Tapping "Stop" skips the current round. Messages sent while the previous run is still winding down also join the queue — the panel shows "Stopping previous run, then sending", and they are sent once it finishes.
 -   The × to the right of each message removes it from the queue.
 
 The queue only lives in memory

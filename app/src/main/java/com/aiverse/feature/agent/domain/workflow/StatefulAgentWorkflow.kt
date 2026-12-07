@@ -68,6 +68,7 @@ import com.aiverse.feature.agent.domain.provider.isKeySwitchFailure
 import com.aiverse.feature.agent.domain.provider.OpenAIAdapter
 import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.ModelContextPolicy
+import com.aiverse.feature.settings.domain.model.ModelMetadata
 import com.aiverse.feature.agent.domain.provider.StreamApiException
 import com.aiverse.feature.agent.domain.provider.clampedFrom
 import com.aiverse.feature.agent.domain.provider.reasoningPlanFor
@@ -595,9 +596,6 @@ class StatefulAgentWorkflow @Inject constructor(
         // 思考能力随模型走：每次请求刷新，切模型后档位集合立即变化（resolver 用它判断能否关闭与降级目标）。
         aiProvider.reasoningCapability = metadata.toReasoningCapability()
         val inputBudget = ModelContextPolicy.effectiveInputBudget(metadata)
-        if (aiProvider is AnthropicAdapter) {
-            aiProvider.maxOutputTokens = ModelContextPolicy.outputReserveTokens(metadata)
-        }
         val lastAssistantIndex = currentContext.history.indexOfLast { it is AgentMessage.AssistantMessage && it.inputTokens > 0 }
         var baselineEstimate = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             ContextTokenEstimator.estimate(systemPrompt,
@@ -689,8 +687,41 @@ class StatefulAgentWorkflow @Inject constructor(
                             // 发送前按实际模型的视觉能力处理图片（同 execute 路径）。
                             val supportsVision = activeModelSupportsVision(currentContext.sessionId)
                             val messagesToSend = sanitizeImagesForModel(compactedMessages, supportsVision)
-                            providerInUse.completeStream(systemPrompt, messagesToSend, currentTools, currentContext.reasoningEffort)
-                                .collect { stream.onChunk(it) }
+                            // Anthropic 的 max_tokens 含 thinking 预算，部分 Messages 端点会在生成前
+                            // 校验输入与 max_tokens 的总和。这里按本次请求的实际输入收紧上限，
+                            // 请求结束恢复原值，不影响后续调用。
+                            val modelOutputLimit = providerInUse.maxOutputTokens
+                            if (providerInUse is AnthropicAdapter) {
+                                val contextWindow = metadata.contextTokens.takeIf { it > 0 }
+                                    ?: ModelContextPolicy.DEFAULT_CONTEXT_TOKENS
+                                val reserve = ModelContextPolicy.outputReserveTokens(metadata)
+                                // 目录里查不到的模型（自建网关、新模型）拿到的是 64k 推断值，第三方兼容
+                                // 端点未必接受这么大的 max_tokens，这类来源仍按 reserve 封顶。
+                                val catalogOutput = modelOutputLimit?.takeIf { it > 0 }
+                                val outputLimit = when {
+                                    catalogOutput == null -> reserve
+                                    metadata.source == ModelMetadata.Source.INFERRED ->
+                                        minOf(catalogOutput, reserve)
+                                    else -> catalogOutput
+                                }
+                                // 剩余上下文兜底为正：预测输入接近/超过窗口时差值可能为 0 或负，
+                                // 不能把 max_tokens 压到非法值；thinking 场景会在 resolveMaxTokens 再抬回预算 + 正文保底。
+                                val remainingForOutput = (contextWindow - predictedInput).coerceAtLeast(1)
+                                providerInUse.maxOutputTokens =
+                                    outputLimit.coerceAtMost(remainingForOutput)
+                            }
+                            try {
+                                providerInUse.completeStream(
+                                    systemPrompt,
+                                    messagesToSend,
+                                    currentTools,
+                                    currentContext.reasoningEffort
+                                ).collect { stream.onChunk(it) }
+                            } finally {
+                                if (providerInUse is AnthropicAdapter) {
+                                    providerInUse.maxOutputTokens = modelOutputLimit
+                                }
+                            }
                             // 节流窗口内可能还压着最新累积文本：补发，保证 UI 尾巴拿到完整文本再交接落库。
                             stream.flush()
                             val aiResponse = stream.finalResponse ?: AIResponse(content = stream.text.toString())
