@@ -7,7 +7,7 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
-    <a href="LICENSE"><img src="docs/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.svg" alt="Kotlin" height="20" />
+    <a href="LICENSE"><img src="docs/badges/license.png" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="docs/badges/platform-android.png" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.png" alt="Kotlin" height="20" />
   </p>
 </p>
 
@@ -22,10 +22,12 @@
       <td align="center">Git · 提交历史</td>
     </tr>
     <tr>
-      <td align="center" colspan="2"><img src="docs/screenshots/models.webp" alt="AiVerse 模型列表 - 多供应商模型管理与测试" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/models.webp" alt="AiVerse 模型列表 - 多供应商模型管理与测试" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/container.webp" alt="AiVerse 容器设置 - 容器镜像管理" width="270"/></td>
     </tr>
     <tr>
-      <td align="center" colspan="2">模型 · 列表配置</td>
+      <td align="center">模型 · 列表配置</td>
+      <td align="center">容器 · 镜像管理</td>
     </tr>
   </table>
 </p>

@@ -7,7 +7,7 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
-    <a href="LICENSE"><img src="docs/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.svg" alt="Kotlin" height="20" />
+    <a href="LICENSE"><img src="docs/badges/license.png" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="docs/badges/platform-android.png" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.png" alt="Kotlin" height="20" />
   </p>
 </p>
 
@@ -22,10 +22,12 @@
       <td align="center">Git · Commit History</td>
     </tr>
     <tr>
-      <td align="center" colspan="2"><img src="docs/screenshots/models.webp" alt="AiVerse model list - multi-provider model management and testing" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/models.webp" alt="AiVerse model list - multi-provider model management and testing" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/container.webp" alt="AiVerse container settings - container image management" width="270"/></td>
     </tr>
     <tr>
-      <td align="center" colspan="2">Models · List &amp; Test</td>
+      <td align="center">Models · List &amp; Test</td>
+      <td align="center">Container · Images</td>
     </tr>
   </table>
 </p>
