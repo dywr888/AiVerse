@@ -51,6 +51,13 @@ import kotlinx.serialization.json.put
  * host.* 分发按「核心+降级」决策：能映射到 AiVerse 宿主类的方法直接调用；
  * AiVerse 尚未实现的宿主能力抛 [PluginProcessException]（code=METHOD_UNSUPPORTED），不新建基础设施。
  */
+/** 插件运行时容器的环境状态：未安装、已安装但未初始化、已就绪。 */
+enum class PluginRuntimeStatus {
+    NOT_INSTALLED,
+    NOT_INITIALIZED,
+    READY
+}
+
 @Singleton
 class PluginRuntimeManager @Inject constructor(
     private val pluginManager: PluginManager,
@@ -605,6 +612,19 @@ class PluginRuntimeManager @Inject constructor(
             return
         }
         eventBus.publish(pluginId, params)
+    }
+
+    /**
+     * 当前插件运行时容器的环境状态。插件进程始终跑在本地容器，SSH 模式下也取默认本地容器，
+     * 因此这里按 [runtimeProfile] 判断，而不是跟随当前执行后端。
+     */
+    suspend fun runtimeStatus(): PluginRuntimeStatus {
+        val profile = runtimeProfile()
+        return when {
+            !installer.isInstalledFor(profile) -> PluginRuntimeStatus.NOT_INSTALLED
+            !engine.isProvisionedFor(profile) -> PluginRuntimeStatus.NOT_INITIALIZED
+            else -> PluginRuntimeStatus.READY
+        }
     }
 
     /** 本地默认容器；SSH 模式下插件进程仍跑在手机端，与 MCP stdio 一致。 */
