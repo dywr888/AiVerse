@@ -447,6 +447,7 @@
     <string name="plugins_tab_installed">Installed</string>
     <string name="plugins_tab_dev">Dev</string>
     <string name="plugins_tab_store">Plugin Store</string>
+<string name="plugins_install_cancel">Cancel install</string>
     <string name="plugins_settings_title">Plugin settings</string>
     <string name="plugins_store_sources_label">Third-party sources</string>
     <string name="plugins_source_count">%1$d sources, tap to manage</string>

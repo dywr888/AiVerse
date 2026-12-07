@@ -27,6 +27,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -140,6 +141,10 @@ class PluginStoreViewModel @Inject constructor(
     /** 活动来源（开启状态）变化时才重新拉取；markFetched 等只改时间戳的写入不会触发加载。 */
     private var loadedKey: List<String>? = null
     private var loadToken = 0
+    /** 正在进行的安装/下载协程；取消时连同下载 Call 一起断掉。 */
+    private var installJob: Job? = null
+    /** 用户取消后，各分支的异常不再转成错误提示。 */
+    @Volatile private var installCancelled = false
 
     init {
         viewModelScope.launch {
@@ -304,6 +309,16 @@ class PluginStoreViewModel @Inject constructor(
         )
     }
 
+    /** 取消正在进行的安装/下载：先断 OkHttp 连接，再收掉协程与状态。 */
+    fun cancelInstall() {
+        if (_state.value.installingPluginId == null) return
+        installCancelled = true
+        client.cancelActiveDownload()
+        installJob?.cancel()
+        installJob = null
+        _state.update { it.copy(installingPluginId = null, installProgress = 0) }
+    }
+
     /**
      * 下载指定条目的资产并只做预览，不落地安装；确认由界面层（预览弹层）触发。
      *
@@ -312,8 +327,9 @@ class PluginStoreViewModel @Inject constructor(
     fun install(item: PluginStoreItem) {
         if (!item.compatible) return
         if (_state.value.installingPluginId != null) return
+        installCancelled = false
         _state.update { it.copy(installingPluginId = item.plugin.id, installProgress = 0, error = null) }
-        viewModelScope.launch(Dispatchers.IO) {
+        installJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val asset = client.resolveRelease(item.plugin)
                 val packageFile = client.download(asset) { downloaded, total ->
@@ -379,6 +395,7 @@ class PluginStoreViewModel @Inject constructor(
                     }
                 }
             } catch (e: NoMatchingReleaseException) {
+                if (installCancelled) return@launch
                 FileLogger.w(TAG, "解析插件版本失败: ${item.plugin.id}", e)
                 _state.update {
                     it.copy(
@@ -392,6 +409,7 @@ class PluginStoreViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                if (installCancelled) return@launch
                 FileLogger.w(TAG, "下载插件失败: ${item.plugin.id}", e)
                 _state.update {
                     it.copy(

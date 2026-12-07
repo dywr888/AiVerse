@@ -6,6 +6,8 @@ import com.aiverse.feature.plugins.domain.SemVer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import okhttp3.Call
 import java.net.URI
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -65,6 +67,10 @@ class PluginIndexClient @Inject constructor(
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
         .build()
+
+    // 下载可取消：OkHttp 的阻塞读不响应协程取消，只能由调用方显式置位并 cancel 当前 Call。
+    private val downloadCancelled = AtomicBoolean(false)
+    @Volatile private var activeDownloadCall: Call? = null
 
     private val cacheRoot = File(context.filesDir, "plugin-index-cache")
 
@@ -231,11 +237,18 @@ class PluginIndexClient @Inject constructor(
         )
     }
 
+    /** 取消正在进行的包下载；没有下载时是空操作（下次 download 会自动复位）。 */
+    fun cancelActiveDownload() {
+        downloadCancelled.set(true)
+        activeDownloadCall?.cancel()
+    }
+
     /** [onProgress] 默认 no-op，保证 share / updateAll 等既有调用点零改动。 */
     suspend fun download(
         asset: PluginReleaseAsset,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): DownloadedPluginPackage = withContext(Dispatchers.IO) {
+        downloadCancelled.set(false)
         if (asset.size > MAX_ARCHIVE_BYTES) {
             throw PluginIndexException("资产超过上限: ${asset.size}")
         }
@@ -330,6 +343,8 @@ class PluginIndexClient @Inject constructor(
         for (url in urls) {
             try {
                 return getBytesSingle(url, maxBytes, noCache, expectedSize, expectZip, onProgress)
+            } catch (e: PluginDownloadCancelledException) {
+                throw e
             } catch (e: IOException) {
                 lastError = e
             }
@@ -347,7 +362,23 @@ class PluginIndexClient @Inject constructor(
     ): ByteArray {
         val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
         if (noCache) builder.cacheControl(CacheControl.Builder().noCache().build())
-        http.newCall(builder.build()).execute().use { response ->
+        val call = http.newCall(builder.build())
+        activeDownloadCall = call
+        try {
+            return readResponse(call, url, maxBytes, expectedSize, expectZip, onProgress)
+        } finally {
+            activeDownloadCall = null
+        }
+    }
+
+    private fun readResponse(
+        call: Call,
+        url: String,
+        maxBytes: Long,
+        expectedSize: Long?,
+        expectZip: Boolean,
+        onProgress: (downloaded: Long, total: Long) -> Unit
+    ): ByteArray = call.execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}: $url")
             val body = response.body ?: throw IOException("空响应: $url")
             val declared = body.contentLength()
@@ -370,6 +401,7 @@ class PluginIndexClient @Inject constructor(
             var lastNotify = 0L
             notifyProgress(downloaded)
             while (true) {
+                if (downloadCancelled.get()) throw PluginDownloadCancelledException()
                 val read = stream.read(buffer)
                 if (read < 0) break
                 downloaded += read
@@ -396,7 +428,6 @@ class PluginIndexClient @Inject constructor(
             onProgress(downloaded, downloaded)
             return bytes
         }
-    }
 
     /** 识别普通归档 / 空归档(EOCD) / 分卷压缩三种 ZIP 头魔数（`PK\x03\x04`、`PK\x05\x06`、`PK\x07\x08`）。 */
     private fun isZipMagic(bytes: ByteArray): Boolean {

@@ -589,9 +589,10 @@ internal fun PluginStoreDetailSection(
         }
 
         Button(
-            onClick = { viewModel.install(latest) },
-            enabled = latest.compatible && !installing &&
-                (latest.installedVersion == null || latest.updateAvailable),
+            // 下载中按钮变「取消安装」：慢网/镜像卡住时能直接断开，不必杀进程。
+            onClick = { if (installing) viewModel.cancelInstall() else viewModel.install(latest) },
+            enabled = installing || (latest.compatible &&
+                (latest.installedVersion == null || latest.updateAvailable)),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = Spacing.lg)
@@ -619,7 +620,7 @@ internal fun PluginStoreDetailSection(
             }
             Text(
                 when {
-                    installing -> stringResource(R.string.plugins_installing)
+                    installing -> stringResource(R.string.plugins_install_cancel)
                     !latest.compatible -> latest.plugin.minAppVersion?.let { minimum ->
                         stringResource(R.string.plugins_store_requires_min_version, minimum)
                     } ?: stringResource(R.string.plugins_store_incompatible)
