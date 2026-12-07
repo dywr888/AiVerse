@@ -2660,8 +2660,14 @@ internal fun SettingsMenu(
             SettingsRow(
                 icon = FeatherIcons.Sliders,
                 title = stringResource(R.string.settings_appearance),
-                subtitle = stringResource(themeMode.labelRes),
-                onClick = { onOpen(SettingsSection.Appearance) }
+                onClick = { onOpen(SettingsSection.Appearance) },
+                trailing = {
+                    Text(
+                        text = stringResource(themeMode.labelRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
             )
             SettingsDivider()
             SettingsRow(

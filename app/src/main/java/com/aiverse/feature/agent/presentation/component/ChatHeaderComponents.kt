@@ -472,6 +472,7 @@ private fun HeaderOverflowMenu(
     onRunPluginAction: (PluginUiEntry) -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val t = LocalUIDensityTokens.current
     Box {
         CompactHeaderIconButton(
             icon = FeatherIcons.MoreHorizontal,
@@ -484,7 +485,9 @@ private fun HeaderOverflowMenu(
         )
         AppDropdownMenu(
             expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false }
+            onDismissRequest = { menuExpanded = false },
+            // 顶栏菜单位于标题行下方，用紧凑行高（44dp）收一层上下留白。
+            itemMinHeight = t.menuItemDenseHeight
         ) {
             AppMenuItem(
                 label = stringResource(R.string.chat_new_session),

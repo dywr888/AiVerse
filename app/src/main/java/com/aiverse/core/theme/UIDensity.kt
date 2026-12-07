@@ -62,6 +62,8 @@ data class UIDensityTokens(
     val fieldHeight: Dp,
     /** chip / 小按钮基准高度。 */
     val chipHeight: Dp,
+    /** 下拉菜单项的紧凑行高（基准 44dp）：顶栏等空间紧张处覆盖 48dp 触控目标基准。 */
+    val menuItemDenseHeight: Dp,
     /** 图标尺寸档（已按密度缩放）：菜单与列表行图标 / 普通行内图标 / 大号工具图标。 */
     val iconSm: Dp,
     val iconMd: Dp,
@@ -149,6 +151,7 @@ data class UIDensityTokens(
                 touchTarget = (48 * s).dp,
                 fieldHeight = (52 * s).dp,
                 chipHeight = (32 * s).dp,
+                menuItemDenseHeight = (44 * s).dp,
                 iconSm = (16 * s).dp,
                 iconMd = (18 * s).dp,
                 iconLg = (20 * s).dp,
