@@ -45,7 +45,7 @@ Open "**Settings → Plugins**":
 1. Get the plugin's zip (do not unzip it).
 2. Tap "**＋**" (top right) and pick the zip.
 3. The host extracts and validates the manifest and shows the **install preview**: "will provide", source, and whether it is a replacement.
-4. Tap "Install". The plugin appears in "Installed", enabled by default.
+4. Tap "Install". The plugin appears in "Installed" and stays disabled by default; turn on the "Enable" switch in the list or detail page to activate it. Updating an existing plugin keeps its previous on/off state.
 
 ::: warning Note
 The zip root must be the plugin contents (with `plugin.json`), not an outer folder. Limits: 16 MiB per archive, 512 entries, 32 MiB extracted; exceeding any of them fails the install.
