@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ fun PluginPageHost(
  *   高度受清单 `sheet` 配置约束（[PluginSheetHeight.mode] 为 fixed 时按 initial 比例固定高度，
  *   content 模式随内容铺开但不超过 max 比例）。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PluginPageShell(
     page: PluginPage,
