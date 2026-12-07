@@ -72,6 +72,13 @@ class PluginIndexClient @Inject constructor(
         context.packageManager.getPackageInfo(context.packageName, 0).versionName?.let(SemVer::parse)
     }.getOrNull()
 
+    /** 只读磁盘缓存（不联网）：商店页先铺缓存再拉网络，避免每次冷启动都空等一轮。 */
+    suspend fun readCachedIndex(source: PluginIndexSource): PluginIndexSnapshot? = withContext(Dispatchers.IO) {
+        val file = cacheFile(source)
+        val index = readCache(file) ?: return@withContext null
+        PluginIndexSnapshot(index, stale = true, fetchedAt = file.lastModified())
+    }
+
     suspend fun fetchIndex(source: PluginIndexSource, forceRefresh: Boolean = false): PluginIndexSnapshot =
         withContext(Dispatchers.IO) {
             val cached = cacheFile(source)

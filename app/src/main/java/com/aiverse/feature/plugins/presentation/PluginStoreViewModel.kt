@@ -209,7 +209,13 @@ class PluginStoreViewModel @Inject constructor(
         loadAll(force = true)
     }
 
-    /** 按来源顺序依次拉取，条目也按来源顺序叠加；单个来源失败时保留它上次的条目。 */
+    /** 每次进入商店页都顺手刷一次；首次加载尚未结束时不重复发起。 */
+    fun onStoreOpened() {
+        if (_state.value.loading) return
+        refresh()
+    }
+
+    /** 按来源顺序先铺磁盘缓存（不联网），再依次拉取网络索引并叠加结果。 */
     private fun loadAll(force: Boolean) {
         val sources = _state.value.sources.filter { it.enabled }
         if (sources.isEmpty()) return
@@ -218,6 +224,28 @@ class PluginStoreViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val installed = manager.plugins.value.associate { it.id to it.record.version }
             val previous = _state.value.items.groupBy { it.source.id }
+            // 第一段：磁盘缓存（含上次成功结果的兜底），立刻可见，此时仍标 refreshing。
+            val cachedItems = mutableListOf<PluginStoreItem>()
+            sources.forEach { source ->
+                if (token != loadToken) return@launch
+                val cached = runCatching { client.readCachedIndex(source) }.getOrNull()
+                cachedItems += if (cached != null) {
+                    storeItems(source, cached.index.plugins, installed)
+                } else {
+                    previous[source.id].orEmpty()
+                }
+            }
+            if (token != loadToken) return@launch
+            _state.update {
+                it.copy(
+                    items = cachedItems,
+                    updatesByPluginId = updatesOf(cachedItems),
+                    refreshing = cachedItems.isNotEmpty()
+                )
+            }
+            val cachedBySource = cachedItems.groupBy { it.source.id }
+
+            // 第二段：网络索引，成功则替换该来源条目，失败沿用缓存。
             val items = mutableListOf<PluginStoreItem>()
             var firstError: PluginStoreError? = null
             var failureCount = 0
@@ -225,17 +253,7 @@ class PluginStoreViewModel @Inject constructor(
                 val result = runCatching { client.fetchIndex(source, forceRefresh = force) }
                 if (token != loadToken) return@launch
                 result.onSuccess { snapshot ->
-                    items += snapshot.index.plugins.map { plugin ->
-                        val installedVersion = installed[plugin.id]
-                        PluginStoreItem(
-                            plugin = plugin,
-                            source = source,
-                            installedVersion = installedVersion,
-                            updateAvailable = isNewer(plugin.version, installedVersion),
-                            compatible = client.isCompatible(plugin),
-                            official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
-                        )
-                    }
+                    items += storeItems(source, snapshot.index.plugins, installed)
                     if (!snapshot.stale) {
                         sourceRepository.markFetched(source.id, snapshot.fetchedAt)
                     }
@@ -252,7 +270,7 @@ class PluginStoreViewModel @Inject constructor(
                             detail = e.message
                         )
                     }
-                    items += previous[source.id].orEmpty()
+                    items += cachedBySource[source.id].orEmpty()
                 }
             }
             _state.update {
@@ -268,6 +286,22 @@ class PluginStoreViewModel @Inject constructor(
                 _refreshResult.tryEmit(failureCount)
             }
         }
+    }
+
+    private fun storeItems(
+        source: PluginIndexSource,
+        plugins: List<PluginIndexPlugin>,
+        installed: Map<String, String>
+    ): List<PluginStoreItem> = plugins.map { plugin ->
+        val installedVersion = installed[plugin.id]
+        PluginStoreItem(
+            plugin = plugin,
+            source = source,
+            installedVersion = installedVersion,
+            updateAvailable = isNewer(plugin.version, installedVersion),
+            compatible = client.isCompatible(plugin),
+            official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
+        )
     }
 
     /**
