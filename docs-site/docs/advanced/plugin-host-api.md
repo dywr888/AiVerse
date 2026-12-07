@@ -253,6 +253,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.permissions.request` | `title`（≤ 200）, `operation`（对象，≤ 8000 字符，`kind` 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
 | `host.permissions.cancel` | `requestId` | 取消 |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；协议版本不支持时返回 `{ status: "UNSUPPORTED" }` |
+| `host.askUser.ask` | `sessionId`, `question`, `options: [{ label, description? }]`, `header?`, `multiple?` | 在会话里插一张问答卡（与模型侧同一套 UI，支持多选与「其他」自由输入）；返回 `{ cancelled, selected: [label], text? }`，用户忽略或关卡片时 `cancelled: true`。`options` 最多 4 个、可留空（纯自由输入） |
 
 卡片由 App 显示并标注来源插件，只对本次有效，不产生永久授权，也不能覆盖宿主工具的 DENY / PLAN；工作区切换、会话移除或插件停用时自动取消。
 

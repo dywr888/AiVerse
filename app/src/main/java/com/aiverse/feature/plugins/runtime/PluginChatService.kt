@@ -21,6 +21,9 @@ import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalChoice
 import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalRequest
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
+import com.aiverse.feature.agent.domain.tool.question.QuestionItem
+import com.aiverse.feature.agent.domain.tool.question.QuestionOption
+import com.aiverse.feature.agent.domain.tool.question.QuestionResolution
 import com.aiverse.feature.agent.domain.tool.question.PendingUserQuestion
 import com.aiverse.feature.agent.domain.tool.question.SingleAnswer
 import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
@@ -50,6 +53,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * 插件会话与消息能力。读取范围限定当前工作区；发送消息仍由聊天页 ViewModel 执行，
@@ -228,6 +232,62 @@ class PluginChatService @Inject constructor(
                 put("canceled", true)
             } else {
                 answer.selected?.let { put("selected", it) }
+            }
+        }
+    }
+
+    /**
+     * 插件向用户提问（`askUser.ask`）：复用模型侧同一套问答卡（[AskUserQuestionManager] + 面板），
+     * 支持多选与「其他」自由输入；用户忽略/离开时回 `cancelled: true`，不向插件抛 reject。
+     */
+    suspend fun askUser(pluginId: String, params: JsonObject): JsonElement {
+        ensureActive(pluginId)
+        val workspace = requireWorkspace()
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        val session = requireSession(sessionId, workspace)
+        val text = optionalString(params, "question")?.trim().orEmpty()
+        if (text.isEmpty()) throw paramInvalid("question required")
+        if (text.length > MAX_ASK_QUESTION_CHARS) throw paramInvalid("question too long")
+        val header = optionalString(params, "header")?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.take(MAX_ASK_HEADER_CHARS)
+            ?: DEFAULT_ASK_HEADER
+        val multiple = optionalBoolean(params, "multiple") ?: false
+        val rawOptions = params["options"] as? JsonArray ?: JsonArray(emptyList())
+        if (rawOptions.size > MAX_ASK_OPTIONS) throw paramInvalid("too many options")
+        val options = rawOptions.map { element ->
+            val obj = element as? JsonObject ?: throw paramInvalid("option must be an object")
+            val label = PluginHostPaths.requireString(obj, "label").trim()
+            if (label.isEmpty() || label.length > MAX_ASK_OPTION_LABEL) {
+                throw paramInvalid("option label invalid")
+            }
+            val description = (obj["description"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if (description.length > MAX_ASK_OPTION_DESCRIPTION) throw paramInvalid("option description too long")
+            QuestionOption(label = label, description = description)
+        }
+        if (options.map { it.label }.distinct().size != options.size) {
+            throw paramInvalid("duplicate option label")
+        }
+        val request = PendingUserQuestion(
+            id = "plugin-ask-${UUID.randomUUID()}",
+            questions = listOf(
+                QuestionItem(
+                    question = text,
+                    header = header,
+                    options = options,
+                    multiSelect = multiple
+                )
+            ),
+            sessionId = session.id
+        )
+        val answer = askUserQuestionManager.awaitAnswer(request)
+        val first = answer.answers.firstOrNull()
+        val submitted = answer.resolution == QuestionResolution.SUBMITTED
+        return buildJsonObject {
+            put("cancelled", !submitted)
+            if (submitted) {
+                putJsonArray("selected") { first?.selected?.forEach { add(it) } }
+                first?.customText?.let { put("text", it) }
             }
         }
     }
@@ -629,6 +689,12 @@ class PluginChatService @Inject constructor(
         const val MAX_ATTACHMENTS = 20
         const val MAX_APPROVAL_DETAIL_CHARS = 4_000
         const val MAX_CUSTOM_ANSWER_CHARS = 2_000
+        const val MAX_ASK_QUESTION_CHARS = 500
+        const val MAX_ASK_HEADER_CHARS = 12
+        const val MAX_ASK_OPTIONS = 4
+        const val MAX_ASK_OPTION_LABEL = 60
+        const val MAX_ASK_OPTION_DESCRIPTION = 300
+        const val DEFAULT_ASK_HEADER = "插件"
         const val PICK_PROTOCOL_VERSION = 1L
         const val MAX_PICK_OPTIONS = 20
         const val MAX_PICK_TITLE = 200
