@@ -2855,7 +2855,6 @@ internal fun SettingsMenu(
             SettingsRow(
                 icon = FeatherIcons.Zap,
                 title = stringResource(R.string.phone_control_title),
-                subtitle = stringResource(R.string.phone_control_enabled_desc),
                 onClick = { onOpen(SettingsSection.PhoneControl) }
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_PERMISSIONS, pluginLanguageTag, onOpenPluginPage)
