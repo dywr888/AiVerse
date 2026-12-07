@@ -253,6 +253,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.permissions.request` | `title`（≤ 200）, `operation`（对象，≤ 8000 字符，`kind` 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
 | `host.permissions.cancel` | `requestId` | 取消 |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；协议版本不支持时返回 `{ status: "UNSUPPORTED" }` |
+| `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.set*` 同字段 | 上游命名，当前版本作为 `host.sessionSource.*` 的别名保留：按上游文档写的插件可直接调用，宿主行为完全一致 |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | 在会话里插问答卡（与模型侧同一套 UI）；每题 2–4 个选项、宿主再追加「其他」自由输入。返回 `{ requestId, sessionId, status, answers?, reason? }`，`status` 为 `answered` / `dismissed` / `cancelled` / `timeout`；同一 `requestId` 在途时抛 `REQUEST_EXISTS`，同会话最多 3 个在途 |
 | `host.sessions.cancelQuestion` | `sessionId`, `requestId` | 撤回自己尚未回答的提问；返回 `{ requestId, sessionId, status, cancelled }`，未找到时 `status: "not_found"` |
 
