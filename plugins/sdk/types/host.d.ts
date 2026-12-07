@@ -353,6 +353,30 @@ export type PickerAnswer =
   | { selected: string }
   | { canceled: true }
 
+/** 工作流附件分块（上游形状；AiVerse 暂不支持，调用会抛 `UNSUPPORTED`）。 */
+export interface WorkflowAttachmentChunk {
+  data: string;
+  offset: number;
+  size: number;
+  eof: boolean;
+  name?: string;
+  mimeType?: string;
+}
+
+/** 插件提供的工作区条目（上游形状；AiVerse 暂不支持后端工作区）。 */
+export interface WorkspaceItem {
+  id: string;
+  name: string;
+  path: string;
+  group?: string;
+  available?: boolean;
+  capabilities?: {
+    createChild?: boolean;
+    delete?: boolean;
+    git?: boolean;
+  };
+}
+
 /** 问答卡选项：label 在同一题内唯一，description 可选。 */
 export interface PluginQuestionOption {
   label: string;
@@ -990,6 +1014,26 @@ export interface HostMethodMap {
   'host.askUser.pick': {
     params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
     result: PickerAnswer;
+  };
+  /**
+   * 上游存在、AiVerse 尚未移植对应子系统的方法：名字保留，调用时抛 `UNSUPPORTED`，
+   * 让插件能编译并走自己的降级分支，而不是撞上「方法不存在」。
+   */
+  'host.workflows.readAttachment': {
+    params: { attachmentId: string; turnId: string; offset?: number; maxBytes?: number };
+    result: WorkflowAttachmentChunk;
+  };
+  'host.workspaces.set': {
+    params: { backendId: string; workspaces: WorkspaceItem[] };
+    result: OkResult;
+  };
+  'host.workspaces.upsert': {
+    params: { backendId: string; workspaces: WorkspaceItem[] };
+    result: OkResult;
+  };
+  'host.workspaces.remove': {
+    params: { backendId: string; workspaceIds: string[] };
+    result: OkResult;
   };
   /** 上游外部会话方法名，与 `host.sessionSource.*` 同义（保留别名以兼容按上游文档写的插件）。 */
   'host.sessions.upsert': {
