@@ -23,6 +23,8 @@ fi
 sqlite3 "$DB" "CREATE INDEX IF NOT EXISTS idx_checks_mon ON checks(monitor, ts);" 2>/dev/null || true
 
 NOW=$(date +%s)
+ERR_FILE=$(mktemp /tmp/aiverse-probe.XXXXXX)
+trap 'rm -f "$ERR_FILE"' EXIT
 
 # 探测：跟随跳转，最多 15 秒；ok 规则按入口区分（代理的 4xx 属正常防护响应）
 probe() {
@@ -30,10 +32,10 @@ probe() {
   local OUT CODE SEC MS ERR
   OUT=$(curl -sS -o /dev/null -L --max-time 15 \
         -A "$UA" -H "Referer: $REFERER" -H "Cache-Control: no-cache" \
-        -w '%{http_code} %{time_total}' "$url" 2>/tmp/probe.err || true)
+        -w '%{http_code} %{time_total}' "$url" 2>"$ERR_FILE" || true)
   CODE=$(echo "$OUT" | awk '{print $1}')
   SEC=$(echo "$OUT" | awk '{print $2}')
-  ERR=$(head -c 200 /tmp/probe.err 2>/dev/null | tr '\n' ' ' | sed "s/'/\"/g")
+  ERR=$(head -c 200 "$ERR_FILE" 2>/dev/null | tr '\n' ' ' | sed "s/'/\"/g")
   CODE=${CODE:-0}
   MS=$(awk -v s="${SEC:-0}" 'BEGIN{printf "%d", s*1000}')
   [ "$MS" -le 0 ] && MS=15000
