@@ -348,6 +348,30 @@ class PluginRuntimeManager @Inject constructor(
             "host.permissions.request" -> hostCall { permissionService.request(pluginId, params) }
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
             "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
+            // 上游 #89 的外部会话方法名：与我们的 sessionSource.* 同义，这里保留别名，
+            // 让照上游文档写的插件直接可用。
+            "host.sessions.upsert" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
+            "host.sessions.replaceAll" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
+            "host.sessions.remove" -> hostCall { sessionSourceHostService.removeSessions(pluginId, params) }
+            "host.sessions.setLoading" -> hostCall { sessionSourceHostService.setLoading(pluginId, params) }
+            "host.sessions.setError" -> hostCall { sessionSourceHostService.setError(pluginId, params) }
+            "host.sessions.setThinking" -> hostCall { sessionSourceHostService.setThinking(pluginId, params) }
+            // 上游存在但我们尚未移植对应子系统的能力：方法名先占位，调用时给明确错误码，
+            // 而不是让插件撞上「方法不存在」。等子系统落地再换成真实实现。
+            "host.workflows.readAttachment" -> hostCall {
+                throw PluginHostException("METHOD_UNSUPPORTED", "workflow attachments are not supported yet")
+            }
+            "host.workspaces.set" -> hostCall {
+                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
+            }
+            "host.workspaces.upsert" -> hostCall {
+                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
+            }
+            "host.workspaces.remove" -> hostCall {
+                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
+            }
+            "host.sessions.requestQuestion" -> hostCall { chatService.requestQuestion(pluginId, params) }
+            "host.sessions.cancelQuestion" -> hostCall { chatService.cancelQuestion(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }
             "host.clipboard.write" -> hostCall {
                 systemService.clipboardWrite(pluginId, PluginHostPaths.requireString(params, "text"))
