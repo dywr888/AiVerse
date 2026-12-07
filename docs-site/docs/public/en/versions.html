@@ -288,10 +288,6 @@ html.dark .release-note .md-alert--caution{--ac:#ef8f80;--ac-bg:rgba(239,143,128
 .pkg-actions{display:flex;gap:var(--s-2)}
 .pkg-actions .btn{flex:1}
 /* Checksums: official MD5 / SHA-256 shown inline */
-.pkg-sums{margin-top:var(--s-2);display:flex;flex-direction:column;gap:var(--s-1)}
-.pkg-sums .sums{margin:2px 0;font-size:12px;line-height:1.7;color:var(--text-2);word-break:break-all}
-.pkg-sums .sums code{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:1px 6px;font-size:11px;color:var(--text)}
-.pkg-sums .vstatus.bad{color:#dc2626;font-weight:600}
 .pkg:not(.is-rec) .btn{height:var(--ctl-h-sm)}
 .pkg-hint{margin-top:var(--s-2);font-size:var(--fs-xs);color:var(--text-2)}
 .pkg-hint b{color:var(--text)}
@@ -492,10 +488,13 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 <script>
 (function(){
   var GH_OWNER='yhdmgf', GH_REPO='AiVerse';
-  // Signed APK endpoint: backend issues a temporary CDN signed link; the frontend only reads the URL and never touches keys.
-  var SIGN_API='/api/sign';
-  // 给签名接口的所有请求补上前端标记头（服务端会校验）
-  (function(){var _f=window.fetch;window.fetch=function(u,o){o=o||{};try{if(typeof u==='string'&&u.indexOf(SIGN_API)===0){var h=o.headers||{};h['X-AiVerse-Client']='web';o.headers=h;}}catch(e){}return _f(u,o);};})();
+  // Packages are served straight from the GitCode mirror: GitHub and Gitee are no longer download sources.
+  // The path is fixed at releases/download/<tag>/<file>; GitCode signs its CDN URL on each request.
+  var GITCODE_OWNER='aiverse', GITCODE_REPO='aiverse';
+  function apkUrl(tag,name){
+    return 'https://gitcode.com/'+GITCODE_OWNER+'/'+GITCODE_REPO+'/releases/download/'
+      +encodeURIComponent(tag)+'/'+encodeURIComponent(name);
+  }
   var API='/releases';
 
   var PKGS=[
@@ -622,8 +621,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
   }
 
 
-  function dlBtn(href,label,signFile){
-    return '<a class="btn btn-primary" href="'+href+'"'+(signFile?' data-sign="'+signFile+'"':'')+'>'
+  function dlBtn(href,label){
+    return '<a class="btn btn-primary" href="'+href+'" rel="nofollow">'
       +'<span class="btn-ic">'+ICON('download','i-dl')+'<i class="spin"></i>'+ICON('check','i-check')+'</span>'
       +'<span class="btn-label">'+label+'</span></a>';
   }
@@ -642,13 +641,11 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
       var a=assets.filter(function(x){return x.name.toLowerCase().indexOf(p.key)!==-1;})[0];
       if(!a) return;
       var mb=(a.size/1024/1024).toFixed(1);
-      var siteFile='/apk/'+a.name;
       pkgs+='<article class="pkg'+(p.rec?' is-rec':'')+'">'
         +'<div class="pkg-top"><div class="pkg-id"><span class="pkg-name">'+p.name+'</span>'+(p.rec?'<span class="tag">Recommended</span>':'')+'</div><span class="pkg-size">'+mb+' MB</span></div>'
         +'<div class="pkg-abi">'+p.abi+'</div>'
         +'<p class="pkg-desc">'+p.desc+'</p>'
-        +'<div class="pkg-actions">'+dlBtn('/get/'+a.name,'Download',siteFile)+'</div>'
-        +'<div class="pkg-sums" data-file="'+siteFile+'"></div>'
+        +'<div class="pkg-actions">'+dlBtn(apkUrl(tag,a.name),'Download from GitCode')+'</div>'
         +'</article>';
     });
     if(!pkgs) pkgs='<div class="state"><div class="state-desc">No downloadable package in this release.</div></div>';
@@ -666,50 +663,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
       +'</section>';
   }
 
-  /* ---------- 校验值：展开后才按顺序拉，失败Retry一次再走 /meta 兜底 ---------- */
-  function sumsHTML(d){
-    return '<div class="sums">MD5 <code>'+esc(d.md5)+'</code></div>'
-      +'<div class="sums">SHA-256 <code>'+esc(d.sha256||'—')+'</code></div>';
-  }
-  function loadSums(card){
-    var boxes=card.querySelectorAll('.pkg-sums');
-    var i=0;
-    (function next(){
-      if(i>=boxes.length) return;
-      var box=boxes[i++];
-      if(box.getAttribute('data-loaded')==='1'){ return next(); }
-      var name=box.getAttribute('data-file').replace(/^\/apk\//,'');
-      box.innerHTML='<div class="vstatus">Fetching checksums…</div>';
-      var ok=function(d){
-        if(!d||!d.md5) throw new Error('no md5');
-        box.innerHTML=sumsHTML(d);
-        box.setAttribute('data-loaded','1');
-        setTimeout(next,260);
-      };
-      var useMeta=function(){
-        fetch('/meta/'+encodeURIComponent(name))
-          .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-          .then(ok)
-          .catch(function(){
-            box.innerHTML='<div class="vstatus bad">Checksum fetch failed '
-              +'<button type="button" class="rel-expand" data-retry-sum="'+name+'">Retry</button></div>';
-          });
-      };
-      fetch(SIGN_API+'?file='+encodeURIComponent(name))
-        .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-        .then(ok)
-        .catch(function(){ setTimeout(useMeta,900); });
-    })();
-  }
-
   /* ---------- toggle card (content loads on expand) ---------- */
   $('relList').addEventListener('click',function(e){
-    var r=e.target.closest('[data-retry-sum]');
-    if(r){
-      var box=r.closest('.pkg-sums');
-      if(box){ box.removeAttribute('data-loaded'); box.innerHTML=''; loadSums(r.closest('.rel-card')); }
-      return;
-    }
     if(e.target.closest('a.btn')) return;
     var h=e.target.closest('.rel-head');
     if(!h) return;
@@ -718,7 +673,6 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
     h.setAttribute('aria-expanded', collapsed?'false':'true');
     var btn=h.querySelector('.rel-expand');
     if(btn) btn.innerHTML=(collapsed?'Show downloads':'Collapse')+' <span class="chev">▾</span>';
-    if(!collapsed) loadSums(card);
   });
 
 $('relList').addEventListener('keydown',function(e){
@@ -757,25 +711,6 @@ $('relList').addEventListener('keydown',function(e){
   function showSkeleton(){
     $('relList').innerHTML='<span class="sk sk-pkg" style="height:132px"></span><span class="sk sk-pkg" style="height:132px"></span><span class="sk sk-pkg" style="height:132px"></span>';
   }
-
-  /* ---------- download: sign a 2-minute /dl link on click and jump straight to it ---------- */
-  $('relList').addEventListener('click',function(e){
-    var b=e.target.closest('a.btn'); if(!b||b.classList.contains('is-loading')) return;
-    var label=b.querySelector('.btn-label'), old=label.textContent;
-    var signFile=b.getAttribute('data-sign');
-    if(!signFile) return;
-    e.preventDefault();
-    b.classList.add('is-loading'); label.textContent='Generating link…';
-    fetch(SIGN_API+'?file='+encodeURIComponent(signFile.replace(/^\/apk\//,'')))
-      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(function(d){
-        var u=d&&(d.url||d.proxy);
-        if(!u) throw new Error('no url');
-        window.location.href=u;
-      })
-      .catch(function(){ window.location.href=b.getAttribute('href'); });
-    setTimeout(function(){ b.classList.remove('is-loading'); label.textContent=old; },2600);
-  });
 
 $('relList').addEventListener('click',function(e){
     var b=e.target.closest('a.btn'); if(!b||b.classList.contains('is-loading')||b.classList.contains('is-success')) return;
