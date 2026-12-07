@@ -57,6 +57,20 @@ data class PluginWorkspaceTool(
     val key: String get() = pluginContributionName(pluginId, localId)
 }
 
+/** 抽屉（sheet）外壳高度配置；比例均为相对屏幕高度的 0..1 小数。 */
+data class PluginSheetHeight(
+    val mode: String = SHEET_MODE_CONTENT,
+    val initial: Float = 0.4f,
+    val max: Float = 0.92f
+) {
+    companion object {
+        const val SHEET_MODE_CONTENT = "content"
+        const val SHEET_MODE_FIXED = "fixed"
+        const val DEFAULT_INITIAL = 0.4f
+        const val DEFAULT_MAX = 0.92f
+    }
+}
+
 /** 已校验存在性的插件 HTML 页面；[slot] 非空时表示它由某个槽位入口打开。 */
 data class PluginPage(
     val pluginId: String,
@@ -66,8 +80,19 @@ data class PluginPage(
     val pageFile: String,
     val icon: String,
     val installDir: File,
-    val pluginVersion: String = ""
+    val pluginVersion: String = "",
+    /** 外壳形态：[PRESENTATION_FULLSCREEN]（缺省）或 [PRESENTATION_SHEET]。 */
+    val presentation: String = PRESENTATION_FULLSCREEN,
+    val sheet: PluginSheetHeight? = null
 ) {
+    companion object {
+        const val PRESENTATION_FULLSCREEN = "fullscreen"
+        const val PRESENTATION_SHEET = "sheet"
+    }
+
+    /** 是否以原生底部抽屉呈现。 */
+    val isSheet: Boolean get() = presentation == PRESENTATION_SHEET
+
     val key: String get() = pluginContributionName(pluginId, localId)
 
     /** WebView/页面桥缓存键：插件版本变化后强制创建新实例，避免继续使用旧页面。 */
@@ -610,6 +635,14 @@ object PluginContentLoader {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "$page: too large")
             return null
         }
+        val presentation = if (ref.presentation == PluginPage.PRESENTATION_SHEET) {
+            PluginPage.PRESENTATION_SHEET
+        } else {
+            PluginPage.PRESENTATION_FULLSCREEN
+        }
+        val sheet = ref.sheet?.let {
+            PluginSheetHeight(mode = it.mode, initial = it.initial, max = it.max)
+        }
         return PluginPage(
             pluginId = pluginId,
             localId = ref.id,
@@ -618,7 +651,9 @@ object PluginContentLoader {
             pageFile = page,
             icon = ref.icon,
             installDir = dir,
-            pluginVersion = pluginVersion
+            pluginVersion = pluginVersion,
+            presentation = presentation,
+            sheet = sheet
         )
     }
 

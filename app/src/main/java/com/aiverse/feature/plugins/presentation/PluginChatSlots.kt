@@ -125,7 +125,8 @@ internal fun PluginChatPageHost(
     pluginsViewModel: PluginsViewModel,
     sessionId: String?,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSheetHeight: (Float) -> Unit = {}
 ) {
     PluginPageHost(
         page = page,
@@ -133,7 +134,8 @@ internal fun PluginChatPageHost(
         pluginsViewModel = pluginsViewModel,
         onClose = onClose,
         modifier = modifier,
-        context = { PluginEntryContext(sessionId = sessionId) }
+        context = { PluginEntryContext(sessionId = sessionId) },
+        onSheetHeight = onSheetHeight
     )
 }
 

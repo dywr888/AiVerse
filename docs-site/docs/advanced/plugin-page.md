@@ -92,6 +92,7 @@ main {
 | `aicode.ui.onBack(handler)` | 注册返回键处理；后注册先执行，返回 `true` 表示已消费 |
 | `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
 | `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
+| `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0..1 比例），宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
 | `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | 订阅工作区内文件变更；页面关闭自动取消 |
 
 ### 与进程同名的 84 个能力
@@ -154,5 +155,16 @@ main {
 12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者 `selection` / `language` / `lineStart` / `lineEnd`。
 
 动作入口可在清单里带 `picker: { "items": [{ "id", "label", "description?" }] }`：点击入口先弹宿主单选选择器，选中后把 `selected`（选中项 id）作为 handler 参数传入；取消则不执行。清单 `items` 只是出厂静态兜底，运行时也可经 `aicode.askUser.pick` / `host.askUser.pick` 现生成选项。
+
+页面入口可用 `"presentation": "sheet"` 装进原生底部抽屉；缺省 `"fullscreen"`，不写时行为与现在完全一致。仅 `page` 入口可声明抽屉，配合：
+
+```json
+"presentation": "sheet",
+"sheet": { "height": { "mode": "content", "initial": 0.4, "max": 0.92 } }
+```
+
+- `mode: "content"`：页面 ready 后调 `aicode.sheet.setHeight(height)` 上报一次内容高度（相对屏幕高度 0..1 比例），抽屉随内容铺开、不超过 `max`；超出部分交 WebView 内部滚动。
+- `mode: "fixed"`：按 `initial` 比例固定抽屉高度。
+- 关闭路径：拖手柄、点遮罩、返回键，或页面调 `aicode.ui.close()`；内容区竖直滑动交给 WebView，不做「滚到顶再下拉关闭」。
 
 `backup.data` 是数据槽：清单解析与安装校验都支持，但宿主目前没有可挂载的导出项，声明后不会显示在备份页。声明它还有两个前置条件：同时声明 `contributes.backup`，且 hooks 里有 `backup.export.before`。

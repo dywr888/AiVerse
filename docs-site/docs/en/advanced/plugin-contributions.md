@@ -104,6 +104,8 @@ Effect: appears in the project tools drawer on the right, grouped by `category`;
 | `handler` | exactly one | Process handler name; needs `runtime` |
 | `confirm` | no | Only with `handler`; shows a confirmation dialog before running |
 | `icon` | no | ≤ 32, default `book` |
+| `presentation` | no | Page entries only: `fullscreen` (default, full screen) or `sheet` (native bottom drawer) |
+| `sheet` | no | With `presentation: "sheet"`: `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0..1 fractions of screen height |
 
 Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host.
 
