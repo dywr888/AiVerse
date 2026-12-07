@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +23,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.aiverse.R
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.theme.pluginIconColorOr
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
@@ -55,21 +56,10 @@ internal fun PluginChatHeaderMenuItems(
     onDismiss: () -> Unit = {}
 ) {
     entries.forEach { entry ->
-        DropdownMenuItem(
-            text = {
-                Text(
-                    text = entry.title.resolve(languageTag),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = pluginPageIcon(entry.icon),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
+        AppMenuItem(
+            label = entry.title.resolve(languageTag).ifBlank { entry.pluginId },
+            icon = pluginPageIcon(entry.icon),
+            iconTint = pluginIconColorOr(MaterialTheme.colorScheme.onSurfaceVariant),
             onClick = {
                 onDismiss()
                 val page = entry.page

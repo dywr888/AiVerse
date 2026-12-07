@@ -2,8 +2,6 @@ package com.aiverse.feature.settings.presentation.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.aiverse.core.ui.FileMenuRow
 import com.aiverse.core.ui.FileShareExport
 import com.aiverse.core.ui.rememberFileShareExport
 
@@ -32,15 +30,6 @@ internal class SkillShareExport(
     /** 用 SAF CreateDocument 导出 zip 字节流到用户选择的位置；[onResult] 报告是否成功。 */
     fun exportZip(bytes: ByteArray, suggestedName: String, onResult: (Boolean) -> Unit) =
         delegate.exportZip(bytes, suggestedName, onResult)
-}
-
-/**
- * 技能「⋯」菜单项的统一内容：图标 + 文字（遵循项目「溢出收纳 ⋯ 菜单」约定）。
- * 顶栏详情菜单与批量底部栏 moreActions 共用，保证两处菜单项样式一致。
- */
-@Composable
-internal fun SkillMenuRow(icon: ImageVector, text: String) {
-    FileMenuRow(icon, text)
 }
 
 /**

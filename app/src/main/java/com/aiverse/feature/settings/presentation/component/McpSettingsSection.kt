@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.BatchDeleteConfirmDialog
 import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionActionBar
@@ -206,18 +206,9 @@ internal fun McpSection(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 moreActions = {
                     val targets = selection.selectedKeys.mapNotNull { keyToTarget[it] }
-                    DropdownMenuItem(
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    FeatherIcons.RefreshCw,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(Spacing.sm))
-                                Text(stringResource(R.string.common_batch_reconnect))
-                            }
-                        },
+                    AppMenuItem(
+                        label = stringResource(R.string.common_batch_reconnect),
+                        icon = FeatherIcons.RefreshCw,
                         onClick = { onBatchReconnect(targets.map { it.first }) }
                     )
                 },

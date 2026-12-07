@@ -113,6 +113,11 @@ jobs:
       - name: Check plugin manifests
         run: node scripts/check-plugin-manifests.mjs
 
+      # 菜单浮层 token 守卫：下拉菜单统一走 core/ui/AppMenu.kt，裸调 M3 DropdownMenu
+      # 或不传 color 的 HorizontalDivider 在这里被拦；已迁移完的 P2 豁免名单在脚本内。
+      - name: Check menu UI tokens
+        run: node scripts/check-ui-tokens.mjs
+
       # 镜像目录同步脚本的离线自测：锁住 Alpine/Ubuntu/Debian 三套解析器对上游格式的假设，
       # 上游改版式时在 PR 阶段就暴露，而不是等每日定时任务悄悄失败。
       - name: Self-test container image sync script

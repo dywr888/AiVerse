@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.BatchDeleteConfirmDialog
 import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionActionBar
@@ -250,13 +250,15 @@ internal fun SkillsSection(
                 onExit = { selection.exit() },
                 modifier = Modifier.align(Alignment.BottomCenter),
                 moreActions = {
-                    DropdownMenuItem(
-                        text = { SkillMenuRow(FeatherIcons.Share2, stringResource(R.string.skills_share)) },
+                    AppMenuItem(
+                        label = stringResource(R.string.skills_share),
+                        icon = FeatherIcons.Share2,
                         enabled = enabled,
                         onClick = { onBatchShare(selectedEntries) }
                     )
-                    DropdownMenuItem(
-                        text = { SkillMenuRow(FeatherIcons.Download, stringResource(R.string.skills_export)) },
+                    AppMenuItem(
+                        label = stringResource(R.string.skills_export),
+                        icon = FeatherIcons.Download,
                         enabled = enabled,
                         onClick = { onBatchExport(selectedEntries) }
                     )

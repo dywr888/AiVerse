@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +51,8 @@ import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.TokenStatsPalette
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.util.formatCostUsd
 import com.aiverse.feature.agent.data.local.dao.CallSummary
 import com.aiverse.feature.agent.data.local.dao.DayCallStats
@@ -527,13 +527,15 @@ private fun CallFilterMenu(
             ),
             modifier = Modifier.fillMaxWidth()
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        AppDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            leadingIconSlot = false
+        ) {
             options.forEach { (value, labelRes) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(labelRes)) },
-                    trailingIcon = if (selected == value) {
-                        { Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else null,
+                AppMenuItem(
+                    label = stringResource(labelRes),
+                    checked = selected == value,
                     onClick = {
                         onSelect(value)
                         expanded = false
@@ -608,26 +610,23 @@ private fun TokenStatsFilterBar(
                     .fillMaxWidth()
                     .height(40.dp)
             )
-            DropdownMenu(
+            AppDropdownMenu(
                 expanded = providerMenuExpanded,
-                onDismissRequest = { providerMenuExpanded = false }
+                onDismissRequest = { providerMenuExpanded = false },
+                leadingIconSlot = false
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.settings_token_stats_filter_all_providers)) },
-                    trailingIcon = if (selectedProviderId == null) {
-                        { Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else null,
+                AppMenuItem(
+                    label = stringResource(R.string.settings_token_stats_filter_all_providers),
+                    checked = selectedProviderId == null,
                     onClick = {
                         onSelectProvider(null)
                         providerMenuExpanded = false
                     }
                 )
                 availableProviders.forEach { (id, name) ->
-                    DropdownMenuItem(
-                        text = { Text(name) },
-                        trailingIcon = if (selectedProviderId == id) {
-                            { Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
+                    AppMenuItem(
+                        label = name,
+                        checked = selectedProviderId == id,
                         onClick = {
                             onSelectProvider(id)
                             providerMenuExpanded = false
@@ -678,26 +677,23 @@ private fun TokenStatsFilterBar(
                     .fillMaxWidth()
                     .height(40.dp)
             )
-            DropdownMenu(
+            AppDropdownMenu(
                 expanded = modelMenuExpanded,
-                onDismissRequest = { modelMenuExpanded = false }
+                onDismissRequest = { modelMenuExpanded = false },
+                leadingIconSlot = false
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.settings_token_stats_filter_all_models)) },
-                    trailingIcon = if (selectedModel == null) {
-                        { Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else null,
+                AppMenuItem(
+                    label = stringResource(R.string.settings_token_stats_filter_all_models),
+                    checked = selectedModel == null,
                     onClick = {
                         onSelectModel(null)
                         modelMenuExpanded = false
                     }
                 )
                 availableModels.forEach { modelName ->
-                    DropdownMenuItem(
-                        text = { Text(modelName) },
-                        trailingIcon = if (selectedModel == modelName) {
-                            { Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
+                    AppMenuItem(
+                        label = modelName,
+                        checked = selectedModel == modelName,
                         onClick = {
                             onSelectModel(modelName)
                             modelMenuExpanded = false

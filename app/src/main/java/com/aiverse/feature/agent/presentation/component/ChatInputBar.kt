@@ -806,11 +806,12 @@ internal fun ChatInputBar(
                                     onDismissRequest = { modeMenuExpanded = false },
                                     properties = PopupProperties(focusable = true, dismissOnBackPress = true)
                                 ) {
+                                    val menuTokens = LocalUIDensityTokens.current
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(menuTokens.cardCorner),
                                         color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 8.dp,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        shadowElevation = menuTokens.elevationMd,
+                                        border = BorderStroke(menuTokens.scale(1), MaterialTheme.colorScheme.outlineVariant)
                                     ) {
                                         Column(
                                             modifier = Modifier
@@ -1094,11 +1095,12 @@ internal fun ChatInputBar(
                                                 onDismissRequest = { overflowExpanded = false },
                                                 properties = PopupProperties(focusable = true, dismissOnBackPress = true)
                                             ) {
+                                                val menuTokens = LocalUIDensityTokens.current
                                                 Surface(
-                                                    shape = RoundedCornerShape(12.dp),
+                                                    shape = RoundedCornerShape(menuTokens.cardCorner),
                                                     color = MaterialTheme.colorScheme.surface,
-                                                    shadowElevation = 8.dp,
-                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                    shadowElevation = menuTokens.elevationMd,
+                                                    border = BorderStroke(menuTokens.scale(1), MaterialTheme.colorScheme.outlineVariant)
                                                 ) {
                                                     Column(
                                                         modifier = Modifier
@@ -1220,11 +1222,12 @@ internal fun ChatInputBar(
                                     onDismissRequest = { restoreMenuExpanded = false },
                                     properties = PopupProperties(focusable = true, dismissOnBackPress = true)
                                 ) {
+                                    val menuTokens = LocalUIDensityTokens.current
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(menuTokens.cardCorner),
                                         color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 8.dp,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        shadowElevation = menuTokens.elevationMd,
+                                        border = BorderStroke(menuTokens.scale(1), MaterialTheme.colorScheme.outlineVariant)
                                     ) {
                                         Column(
                                             modifier = Modifier
