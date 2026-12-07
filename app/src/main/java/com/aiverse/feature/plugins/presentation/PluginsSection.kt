@@ -560,8 +560,6 @@ private fun InstalledPluginsPage(
                         contentType = { _, _ -> "plugin-row" }
                     ) { index, plugin ->
                         LazyGroupItem(
-                            index = index,
-                            lastIndex = builtinPlugins.lastIndex,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = motionTween<Float>(Motion.Base),
                                 fadeOutSpec = motionTween<Float>(Motion.Fast),
@@ -587,8 +585,6 @@ private fun InstalledPluginsPage(
                         contentType = { _, _ -> "plugin-row" }
                     ) { index, plugin ->
                         LazyGroupItem(
-                            index = index,
-                            lastIndex = customPlugins.lastIndex,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = motionTween<Float>(Motion.Base),
                                 fadeOutSpec = motionTween<Float>(Motion.Fast),

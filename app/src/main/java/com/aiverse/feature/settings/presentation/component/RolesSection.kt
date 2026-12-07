@@ -185,7 +185,7 @@ private fun RoleList(
             key = { _, role -> role.id },
             contentType = { _, _ -> "role-row" }
         ) { index, role ->
-            LazyGroupItem(index = index, lastIndex = roles.lastIndex) {
+            LazyGroupItem {
                 RoleRow(
                     role = role,
                     onClick = { onOpenDetail(role) },

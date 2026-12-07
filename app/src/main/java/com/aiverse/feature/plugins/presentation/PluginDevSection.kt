@@ -118,7 +118,7 @@ internal fun DevPluginsPage(
                     contentType = { _, _ -> "dev-row" }
                 ) { index, project ->
                     val installed = plugins.firstOrNull { it.id == project.pluginId }
-                    LazyGroupItem(index = index, lastIndex = projects.lastIndex) {
+                    LazyGroupItem {
                         DevPluginRow(
                             project = project,
                             installed = installed,

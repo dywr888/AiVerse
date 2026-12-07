@@ -949,9 +949,14 @@ fun AIChatPanel(
     // 1. 若当前有正在执行的工具（runningTool）或模型正在准备的工具（preparingTool，工具名先到参数还在流式），
     //    直接说清在做什么（「正在读取文件」、「正在编辑文件」等，见 toolRunningLabelRes）；
     // 2. 否则（如等待模型首字吐出、纯思考间隙）兜底显示「正在思考」。
-    val activeToolName = runningTool.lastOrNull()?.toolName?.takeIf { it.isNotBlank() } ?: preparingTool
-    val thinkingLabel = activeToolName?.let { stringResource(toolRunningLabelRes(it)) }
-        ?: stringResource(R.string.chat_status_thinking)
+    val activeTool = runningTool.lastOrNull()?.takeIf { it.toolName.isNotBlank() }
+    val activeToolArgs = activeTool?.toolArgs
+    val activeToolName = activeTool?.toolName ?: preparingTool
+    val thinkingLabel = if (activeToolName != null) {
+        stringResource(toolRunningLabelRes(activeToolName, activeToolArgs))
+    } else {
+        stringResource(R.string.chat_status_thinking)
+    }
     val allPendingPermission by viewModel.pendingToolPermission.collectAsStateWithLifecycle()
     // PhoneControl 同时由悬浮确认窗和前台面板处理：resolve 幂等，谁先点都生效。
     val pendingPermission = allPendingPermission
