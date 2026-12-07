@@ -84,6 +84,9 @@ class PluginChatService @Inject constructor(
     private val questionLock = Any()
     private val pendingQuestions = LinkedHashMap<QuestionRequestKey, PendingQuestionRequest>()
 
+    /** 已完成的问答，按 requestId 保留一小段时间做幂等回执（上游 `already_resolved`）。 */
+    private val completedQuestions = LinkedHashMap<QuestionRequestKey, CompletedQuestionRequest>()
+
     suspend fun listSessions(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
         val workspace = requireWorkspace()
@@ -259,6 +262,16 @@ class PluginChatService @Inject constructor(
         val key = QuestionRequestKey(pluginId, session.id, requestId)
         val localId = "plugin-ask-${UUID.randomUUID()}"
         synchronized(questionLock) {
+            pruneCompletedQuestions()
+            completedQuestions[key]?.let { done ->
+                return buildJsonObject {
+                    put("requestId", requestId)
+                    put("sessionId", session.id)
+                    put("status", STATUS_ALREADY_RESOLVED)
+                    put("previousStatus", done.status.wire)
+                    done.reason?.let { put("reason", it) }
+                }
+            }
             if (pendingQuestions.containsKey(key)) {
                 throw PluginHostException(
                     "REQUEST_EXISTS",
@@ -270,6 +283,7 @@ class PluginChatService @Inject constructor(
             }
             pendingQuestions[key] = PendingQuestionRequest(localId = localId, sessionId = session.id)
         }
+        var lastStatus = QuestionStatus.DISMISSED
         try {
             val answer = withTimeoutOrNull(timeoutMs) {
                 askUserQuestionManager.awaitAnswer(
@@ -282,6 +296,7 @@ class PluginChatService @Inject constructor(
                 answer.resolution == QuestionResolution.SUPPLEMENT -> QuestionStatus.DISMISSED
                 else -> QuestionStatus.CANCELLED
             }
+            lastStatus = status
             return buildJsonObject {
                 put("requestId", requestId)
                 put("sessionId", session.id)
@@ -303,7 +318,17 @@ class PluginChatService @Inject constructor(
                 if (status == QuestionStatus.CANCELLED) put("reason", REASON_REQUEST_CANCELLED)
             }
         } finally {
-            synchronized(questionLock) { pendingQuestions.remove(key) }
+            synchronized(questionLock) {
+                pendingQuestions.remove(key)
+                completedQuestions[key] = CompletedQuestionRequest(
+                    status = lastStatus,
+                    reason = if (lastStatus == QuestionStatus.CANCELLED) REASON_REQUEST_CANCELLED else null,
+                    at = System.currentTimeMillis()
+                )
+                while (completedQuestions.size > MAX_COMPLETED_QUESTIONS) {
+                    completedQuestions.remove(completedQuestions.keys.first())
+                }
+            }
         }
     }
 
@@ -783,6 +808,20 @@ class PluginChatService @Inject constructor(
         val requestId: String
     )
 
+    private data class CompletedQuestionRequest(
+        val status: QuestionStatus,
+        val reason: String?,
+        val at: Long
+    )
+
+    private fun pruneCompletedQuestions() {
+        val now = System.currentTimeMillis()
+        val iterator = completedQuestions.entries.iterator()
+        while (iterator.hasNext()) {
+            if (now - iterator.next().value.at > COMPLETED_QUESTION_RETENTION_MS) iterator.remove() else break
+        }
+    }
+
     private data class PendingQuestionRequest(
         val localId: String,
         val sessionId: String
@@ -815,6 +854,9 @@ class PluginChatService @Inject constructor(
         const val MIN_QUESTION_TIMEOUT_MS = 5_000L
         const val MAX_QUESTION_TIMEOUT_MS = 600_000L
         const val REASON_REQUEST_CANCELLED = "request_cancelled"
+        const val STATUS_ALREADY_RESOLVED = "already_resolved"
+        const val MAX_COMPLETED_QUESTIONS = 128
+        const val COMPLETED_QUESTION_RETENTION_MS = 60_000L
         const val PICK_PROTOCOL_VERSION = 1L
         const val MAX_PICK_OPTIONS = 20
         const val MAX_PICK_TITLE = 200
