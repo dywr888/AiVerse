@@ -20,8 +20,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -1639,6 +1643,12 @@ fun AppNavigation(
                     // 无插件声明时回退页面背景。内层抽屉内容取色与这里保持一致。
                     drawerContainerColor = pluginDrawerBackground(settingsPageBackground()),
                     drawerTonalElevation = 0.dp,
+                    // 底部导航栏留白已由抽屉内容的 imeInset 垫一次（ChatDrawer.kt），sheet 默认
+                    // windowInsets（Vertical + Start）再垫一份会让侧栏底部空出两份导航栏高度；
+                    // 这里只摘掉 Bottom，Top 与 Start 保持默认口径。
+                    windowInsets = WindowInsets.systemBars.only(
+                        WindowInsetsSides.Start + WindowInsetsSides.Top
+                    ),
                     // 不在 sheet 上叠 .shadow(clip=false)：这层 RenderNode 图形修饰会干扰 ModalNavigationDrawer
                     // 自带 scrim 的合成（表现为手势滑出不变暗、点 ☰ 暗一下即恢复）。抽屉层次感交给
                     // drawerTonalElevation / drawerContainerColor（scrim 已在上方显式透明，不再参与层次），宽度仍走 drawerWidth()。

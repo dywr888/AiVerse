@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -45,6 +46,12 @@ import compose.icons.feathericons.Check
 private val LocalMenuItemLeadingSlot = staticCompositionLocalOf { true }
 
 /**
+ * 菜单项最小行高覆盖值。M3 浮层容器的上下留白是内部固定常量，调用方只能从项这一层收紧；
+ * 项内边距本身受 48dp 触控目标兜底，收紧视觉靠覆盖行高，null 时保持原口径。
+ */
+private val LocalMenuItemMinHeight = staticCompositionLocalOf<Dp?> { null }
+
+/**
  * 项目统一的下拉菜单容器：包装 M3 [DropdownMenu]，只注入形状、底色、阴影与描边。
  *
  * 不自绘 Popup，定位翻转、屏幕边缘钳制、超高滚动、进出动效与焦点管理仍由 M3 负责。
@@ -57,6 +64,7 @@ fun AppDropdownMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
     leadingIconSlot: Boolean = true,
+    itemMinHeight: Dp? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val t = LocalUIDensityTokens.current
@@ -72,7 +80,10 @@ fun AppDropdownMenu(
         shadowElevation = t.elevationMd,
         border = BorderStroke(t.scale(1), MaterialTheme.colorScheme.outlineVariant)
     ) {
-        CompositionLocalProvider(LocalMenuItemLeadingSlot provides leadingIconSlot) {
+        CompositionLocalProvider(
+            LocalMenuItemLeadingSlot provides leadingIconSlot,
+            LocalMenuItemMinHeight provides itemMinHeight
+        ) {
             content()
         }
     }
@@ -120,6 +131,7 @@ fun AppMenuItem(
 ) {
     val t = LocalUIDensityTokens.current
     val hasLeadingSlot = LocalMenuItemLeadingSlot.current
+    val itemMinHeight = LocalMenuItemMinHeight.current
     val resolvedIconTint = if (iconTint == Color.Unspecified) {
         MaterialTheme.colorScheme.onSurfaceVariant
     } else {
@@ -159,7 +171,7 @@ fun AppMenuItem(
             .widthIn(min = t.scale(112), max = t.scale(280))
             .semantics { if (checked != null) this.selected = checked }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = t.touchTarget)
+            .defaultMinSize(minHeight = itemMinHeight ?: t.touchTarget)
             .padding(horizontal = t.scale(12), vertical = t.scale(8)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.sm)
