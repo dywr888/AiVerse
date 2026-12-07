@@ -419,6 +419,15 @@ export interface PluginQuestionResult {
   reason?: string;
 }
 
+/** 同一 `requestId` 已完成后的幂等回执：不重发答案，也不再弹卡。 */
+export interface PluginQuestionReplayResult {
+  requestId: string;
+  sessionId: string;
+  status: 'already_resolved';
+  previousStatus: PluginQuestionStatus;
+  reason?: string;
+}
+
 export interface PluginQuestionCancelParams {
   sessionId: string;
   requestId: string;
@@ -1063,7 +1072,7 @@ export interface HostMethodMap {
   /** 在会话里插问答卡（与模型侧同一套 UI）；超时/忽略/撤回都按 status 返回，不 reject。 */
   'host.sessions.requestQuestion': {
     params: PluginQuestionRequestParams;
-    result: PluginQuestionResult;
+    result: PluginQuestionResult | PluginQuestionReplayResult;
   };
   'host.sessions.cancelQuestion': {
     params: PluginQuestionCancelParams;
