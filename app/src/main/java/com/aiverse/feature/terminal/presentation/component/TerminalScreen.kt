@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,6 +63,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +95,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
+/** 键盘弹起后可用高度低于该值时，收起终端页的顶栏与标签栏（横屏手机、窄分屏）。 */
+internal const val TERMINAL_COMPACT_HEIGHT_THRESHOLD_DP = 320f
+
+/**
+ * 是否收起终端页的顶栏与标签栏。
+ *
+ * 终端内容区在 Column 里按 weight 占剩余高度；顶栏、标签栏与底部键盘内边距都是固定开销。
+ * 横屏键盘弹起时屏幕高度减去键盘高度后往往只剩一百多 dp，固定开销会把内容区压到 0，
+ * TerminalView 拿不到尺寸，输入与回车都不会生效。收起顶栏与标签栏把高度还给终端。
+ */
+internal fun shouldCollapseTerminalChrome(screenHeightDp: Int, imeHeightDp: Float): Boolean =
+    imeHeightDp > 0f && screenHeightDp - imeHeightDp < TERMINAL_COMPACT_HEIGHT_THRESHOLD_DP
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalScreen(
@@ -102,6 +118,13 @@ fun TerminalScreen(
     val prepareState by viewModel.prepareState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val imeHeightPx = WindowInsets.ime.getBottom(density)
+    // 键盘弹起后留给终端的高度不够时收起顶栏与标签栏，避免终端内容区被挤成 0 高（横屏手机常见）。
+    val compactForIme = shouldCollapseTerminalChrome(
+        screenHeightDp = configuration.screenHeightDp,
+        imeHeightDp = with(density) { imeHeightPx.toDp().value }
+    )
     LaunchedEffect(
         configuration.orientation,
         configuration.screenWidthDp,
@@ -143,7 +166,8 @@ fun TerminalScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
+            if (!compactForIme) {
+                TopAppBar(
                 title = { Text(stringResource(R.string.terminal_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -168,12 +192,14 @@ fun TerminalScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .then(if (compactForIme) Modifier.statusBarsPadding() else Modifier)
                 .padding(bottom = rememberImeBottomInset())
         ) {
             when (val state = prepareState) {
@@ -192,14 +218,16 @@ fun TerminalScreen(
                 is TerminalViewModel.PrepareState.Ready -> {
                     @Suppress("UNUSED_EXPRESSION") revision
 
-                    TabBar(
-                        tabs = tabs,
-                        activeTabId = activeTabId,
-                        creating = creatingTab,
-                        onSelect = { viewModel.activate(it) },
-                        onClose = { viewModel.closeTab(it) },
-                        onNew = { viewModel.newTab() }
-                    )
+                    if (!compactForIme) {
+                        TabBar(
+                            tabs = tabs,
+                            activeTabId = activeTabId,
+                            creating = creatingTab,
+                            onSelect = { viewModel.activate(it) },
+                            onClose = { viewModel.closeTab(it) },
+                            onNew = { viewModel.newTab() }
+                        )
+                    }
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                         val active = tabs.firstOrNull { it.id == activeTabId }
