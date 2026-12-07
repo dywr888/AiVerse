@@ -286,7 +286,7 @@ class PluginChatService @Inject constructor(
         return buildJsonObject {
             put("cancelled", !submitted)
             if (submitted) {
-                putJsonArray("selected") { first?.selected?.forEach { add(it) } }
+                putJsonArray("selected") { first?.selected?.forEach { add(JsonPrimitive(it)) } }
                 first?.customText?.let { put("text", it) }
             }
         }
