@@ -1967,8 +1967,8 @@
     <string name="git_no_pulls">暂无 Pull Request</string>
     <string name="git_pulls_loading">正在加载 Pull Request…</string>
     <string name="git_pulls_load_failed">Pull Request 加载失败</string>
-    <string name="git_pulls_not_github">此功能仅支持 GitHub 仓库</string>
-    <string name="git_pulls_need_token">请打开 Git 页右上角钥匙 → 凭据 → +，添加 github.com 的 token</string>
+    <string name="git_pulls_not_github">当前仓库不支持 PR（支持 GitHub / Gitee / GitCode）</string>
+    <string name="git_pulls_need_token">请打开 Git 页右上角钥匙 → 凭据 → +，添加对应平台（github.com / gitee.com / gitcode.com）的 token</string>
     <string name="git_pr_detail">Pull Request 详情</string>
     <string name="git_pr_state_open">打开</string>
     <string name="git_pr_state_merged">已合并</string>
