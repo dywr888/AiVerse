@@ -704,8 +704,11 @@ class StatefulAgentWorkflow @Inject constructor(
                                         minOf(catalogOutput, reserve)
                                     else -> catalogOutput
                                 }
+                                // 剩余上下文兜底为正：预测输入接近/超过窗口时差值可能为 0 或负，
+                                // 不能把 max_tokens 压到非法值；thinking 场景会在 resolveMaxTokens 再抬回预算 + 正文保底。
+                                val remainingForOutput = (contextWindow - predictedInput).coerceAtLeast(1)
                                 providerInUse.maxOutputTokens =
-                                    outputLimit.coerceAtMost(contextWindow - predictedInput)
+                                    outputLimit.coerceAtMost(remainingForOutput)
                             }
                             try {
                                 providerInUse.completeStream(
