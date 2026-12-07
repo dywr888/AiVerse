@@ -230,7 +230,7 @@ private const val SCROLL_TO_BOTTOM_BORDER_DP = 1
 
 /**
  * 会话流末尾恒久挂载的尾部 item 数：__error_trailing__ / __permission__ / __question__ /
- * __plan__ / __active__。它们与 itemsIndexed(chatItems) 一起构成 LazyColumn 的全部 item，
+ * __plan__ / __active__:<tailKind>。它们与 itemsIndexed(chatItems) 一起构成 LazyColumn 的全部 item，
  * 故列表实际 item 数恒为 chatItems.size + 本值。回底按钮的门槛判定据此校验 totalItemsCount，
  * 在此挂新尾部 item 时必须同步本值。
  */
@@ -959,6 +959,7 @@ fun AIChatPanel(
     val planApproval by viewModel.pendingPlanApproval.collectAsStateWithLifecycle()
     val currentTodoItems by viewModel.currentSessionTodoItems.collectAsStateWithLifecycle()
     val queuedRequests by viewModel.queuedRequests.collectAsStateWithLifecycle()
+    val isCancelling by viewModel.isCancelling.collectAsStateWithLifecycle()
     val targetRewindMessageId by viewModel.targetRewindMessageId.collectAsStateWithLifecycle()
     val rewindConflicts by viewModel.rewindConflicts.collectAsStateWithLifecycle()
     val providers = (settingsViewModel?.providers?.collectAsStateWithLifecycle()?.value ?: emptyList()).filter { it.isEnabled }
@@ -2550,7 +2551,12 @@ fun AIChatPanel(
                         // firstVisibleItemIndex 向下 clamp → 视口上跳（旧症状2根因）。item 数量恒为 1，
                         // anchor 不会被 clamp：showReasoning 时渲染思考气泡（内部自带折叠），否则为空；
                         // tailKind 为 NONE 时尾巴为空 Box（0 高度）。流结束落库后跟随 effect 会把新消息贴底。
-                        item(key = "__active__", contentType = "tail") {
+                        // key 必须带 tailKind：固定 key + 固定 contentType 时 Compose 会把这一个 item
+                        // 当成「没变」而复用旧的测量结果。上下文超限触发自动压缩恢复时，流式思考项的
+                        // messageId 会被换新，旧项消失、新项在它位置插入，沿用旧测量会把这条状态提示
+                        // 永久卡在列表底部，直到页面重建才恢复。把 tailKind 编进 key/contentType，
+                        // 状态一变就重建该节点。
+                        item(key = "__active__:$tailKind", contentType = "tail:$tailKind") {
                             Column {
                                 if (showReasoning) {
                                     // 流式实时：默认收起，折叠行跟着正在写的那一行滚动；点开看全文
@@ -2790,6 +2796,7 @@ fun AIChatPanel(
                 onFileMentionOpen = viewModel::requestFileMention,
                 onFileMentionDismiss = viewModel::dismissFileMention,
                 matchFileMentions = viewModel::matchFileMentions,
+                isStoppingPreviousRun = isCancelling,
                 queuedRequests = queuedRequests,
                 onRemoveQueued = { viewModel.removeQueuedRequest(it) },
                 onMoveQueued = { from, to -> viewModel.moveQueuedRequest(from, to) },

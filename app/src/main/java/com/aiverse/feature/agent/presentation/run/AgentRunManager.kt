@@ -237,6 +237,16 @@ class AgentRunManager @Inject constructor(
     private val _runningCommandSessions = MutableStateFlow<Set<String>>(emptySet())
     val runningCommandSessions: StateFlow<Set<String>> = _runningCommandSessions.asStateFlow()
 
+    /**
+     * 已点「停止」但 job 尚未真正退出的会话。
+     *
+     * 用户停止时 UI 立刻切到 Idle，准入判定却不能跟着立刻放行：旧 job 的 finally 还在落库，
+     * 放行新 run 会重现同会话并发多个 run。这段真空期里进来的请求照常入队，由 [processNextInQueue]
+     * 在旧 job 结束时消费，队列面板据此展示「正在停止上一轮」，避免用户误以为消息被丢弃。
+     */
+    private val _cancellingSessions = MutableStateFlow<Set<String>>(emptySet())
+    val cancellingSessions: StateFlow<Set<String>> = _cancellingSessions.asStateFlow()
+
     /** UI 请求（切换会话/写草稿/删除会话）：运行器不持有 UI 状态，转发给聊天页处理。 */
     private val _uiRequests = MutableSharedFlow<AgentChatRequest>(extraBufferCapacity = 32)
     val uiRequests: SharedFlow<AgentChatRequest> = _uiRequests.asSharedFlow()
@@ -245,9 +255,12 @@ class AgentRunManager @Inject constructor(
 
     fun isSessionRunning(sessionId: String): Boolean = sessionJobs[sessionId]?.isActive == true
 
-    /** 会话是否被占用：有活跃 run，或正在执行命令（压缩、斜杠命令）。准入判定必须在 `synchronized(sessionJobs)` 内原子完成。 */
+    /**
+     * 会话是否被占用：job 尚未结束（含已取消但仍在收尾的真空期），或正在执行命令（压缩、斜杠命令）。
+     * 用 isCompleted 而不是 isActive：cancel() 后 isActive 立即变 false，但 finally 尚未跑完。
+     */
     private fun isSessionBusy(sessionId: String): Boolean =
-        sessionJobs[sessionId]?.isActive == true || sessionId in _runningCommandSessions.value
+        sessionJobs[sessionId]?.isCompleted == false || sessionId in _runningCommandSessions.value
 
     fun hasActiveSessions(sessionIds: Collection<String>): Boolean =
         sessionIds.any { sessionJobs[it]?.isActive == true }
@@ -809,6 +822,8 @@ class AgentRunManager @Inject constructor(
             }
         }
         if (job?.isActive == true) {
+            // 先登记「取消中」再取消 job：job 结束回调里会清掉，顺序反了会漏掉这段真空期。
+            _cancellingSessions.update { it + sessionId }
             job.cancel()
         }
         if (sessionJobs[sessionId]?.isActive != true) {
@@ -887,6 +902,7 @@ class AgentRunManager @Inject constructor(
         jobs.forEach { it.cancel() }
         sessionJobs.clear()
         _runningCommandSessions.value = emptySet()
+        _cancellingSessions.value = emptySet()
         _agentStates.update { states -> states.mapValues { AgentUIState.Idle } }
         streamingAssistantStore.clearAll()
         _runningTools.value = emptyMap()
@@ -1633,6 +1649,8 @@ class AgentRunManager @Inject constructor(
             FileLogger.d(TAG, "stream finally: sid=$sessionId isOwnJob=$isOwnJob state=${_agentStates.value[sessionId]}")
             if (isSubSession) subAgentEventBus.release(sessionId)
             if (isOwnJob) {
+                // 先摘除再消费队列是正确性前提：isSessionBusy 按 job 是否完成判定占用，
+                // 与下面 processNextInQueue 的先后不要调换。
                 sessionJobs.remove(sessionId)
                 streamingAssistantStore.finishRun(sessionId, runToken, System.currentTimeMillis())
             }
@@ -1682,7 +1700,10 @@ class AgentRunManager @Inject constructor(
             }
             sessionJobs[sessionId] = job
             streamingAssistantStore.startRun(sessionId, runToken)
-            job.invokeOnCompletion { streamingAssistantStore.finishRun(sessionId, runToken) }
+            job.invokeOnCompletion {
+                _cancellingSessions.update { it - sessionId }
+                streamingAssistantStore.finishRun(sessionId, runToken)
+            }
             job.start()
         }
         return job
