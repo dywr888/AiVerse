@@ -180,7 +180,7 @@ internal fun McpSection(
                     key = { _, entry -> "${entry.scope}:${entry.server.name}" },
                     contentType = { _, _ -> "mcp-row" }
                 ) { index, entry ->
-                    LazyGroupItem(index = index, lastIndex = filteredEntries.lastIndex) {
+                    LazyGroupItem {
                         McpServerRow(
                             server = entry.server,
                             scope = entry.scope,

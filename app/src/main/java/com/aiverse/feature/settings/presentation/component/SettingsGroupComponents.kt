@@ -3,6 +3,7 @@ package com.aiverse.feature.settings.presentation.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -157,83 +158,34 @@ internal fun SettingsGroup(
 }
 
 /**
- * [SettingsGroup] 的 LazyColumn 版：逐项绘制卡片背景，首项圆上角、末项圆下角，项间自动补分隔线。
+ * [SettingsGroup] 的 LazyColumn 版：每行一张独立的四角圆角卡片，行间距由调用方 LazyColumn 的
+ * verticalArrangement 控制。
  *
  * 技能 / 子代理这类列表条目数不可控（项目里可能有上百个），必须走 LazyColumn 逐项虚拟化，
- * 只组合可见行；卡片外观靠这里的首尾圆角拼出来，视觉与 [SettingsGroup] 一致。
- * 磨砂铺开：背景改为半透明玻璃表面色 + 组级外描边（圆角跟随首尾 shape）。
- * 描边按组拼：首项画顶边、末项画底边、左右两边始终连续，相邻行首尾相接后合成一整圈外框，
- * 不再逐格画完整描边（否则相邻行的底边 + 顶边各 1dp 半透明玻璃线叠加成深色横线，issue #114）。
- * 保守取舍：不逐项加阴影（LazyColumn 分段卡片阴影会与分隔线叠加、绘制成本高）。
+ * 只组合可见行；原先靠首项圆上角、末项圆下角拼成一整张卡片，配合行间距后中间行是直角、
+ * 还会在行间多出一条分隔线，故改为逐行四角圆角、去掉行内分隔线。
+ * 磨砂铺开：背景为半透明玻璃表面色 + 每行一圈 1dp 描边，描边随行圆角闭合。
+ * 保守取舍：不逐项加阴影（LazyColumn 分段卡片阴影会与相邻卡片叠加、绘制成本高）。
  */
 @Composable
 internal fun LazyGroupItem(
-    index: Int,
-    lastIndex: Int,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    val corner = t.cardCorner
-    val shape = RoundedCornerShape(
-        topStart = if (index == 0) corner else 0.dp,
-        topEnd = if (index == 0) corner else 0.dp,
-        bottomStart = if (index == lastIndex) corner else 0.dp,
-        bottomEnd = if (index == lastIndex) corner else 0.dp
-    )
+    val shape = RoundedCornerShape(t.cardCorner)
     val borderColor = glassBorderOr(MaterialTheme.semanticColors.surfaceGlassBorder)
     val borderWidth = t.scale(1)
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // 描边先画整圈，再 clip 出圆角背景；行圆角闭合，不再是首尾拼边框。
+            .border(borderWidth, borderColor, shape)
             .clip(shape)
             .background(glassOr(MaterialTheme.semanticColors.surfaceGlass, MaterialTheme.semanticColors.cardSurface))
-            // 描边在 clip/background 之后再画：线中心落在行边界、内半边可见，与原逐格 .border() 视觉一致；
-            // 圆角行上超出色板弯角的部分被 clip 自然裁掉。
-            .then(if (index == 0) Modifier.drawTopBorder(borderColor, borderWidth) else Modifier)
-            .then(if (index == lastIndex) Modifier.drawBottomBorder(borderColor, borderWidth) else Modifier)
-            .drawHorizontalBorders(borderColor, borderWidth)
     ) {
         content()
-        if (index != lastIndex) SettingsDivider()
     }
-}
-
-/** 在行区域顶部画一条横贯描边（组级外框的顶边）。 */
-private fun Modifier.drawTopBorder(color: Color, width: Dp): Modifier = drawBehind {
-    drawLine(
-        color = color,
-        start = Offset(0f, 0f),
-        end = Offset(size.width, 0f),
-        strokeWidth = width.toPx()
-    )
-}
-
-/** 在行区域底部画一条横贯描边（组级外框的底边）。 */
-private fun Modifier.drawBottomBorder(color: Color, width: Dp): Modifier = drawBehind {
-    drawLine(
-        color = color,
-        start = Offset(0f, size.height),
-        end = Offset(size.width, size.height),
-        strokeWidth = width.toPx()
-    )
-}
-
-/** 沿行区域左右两边各画一条贯通竖描边（组级外框的侧边，逐行连续）。 */
-private fun Modifier.drawHorizontalBorders(color: Color, width: Dp): Modifier = drawBehind {
-    val half = width.toPx() / 2f
-    drawLine(
-        color = color,
-        start = Offset(half, 0f),
-        end = Offset(half, size.height),
-        strokeWidth = width.toPx()
-    )
-    drawLine(
-        color = color,
-        start = Offset(size.width - half, 0f),
-        end = Offset(size.width - half, size.height),
-        strokeWidth = width.toPx()
-    )
 }
 
 /**

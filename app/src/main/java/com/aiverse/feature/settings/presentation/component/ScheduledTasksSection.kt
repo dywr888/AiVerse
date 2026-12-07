@@ -225,7 +225,7 @@ internal fun ScheduledTasksSection(
                     key = { _, task -> task.id },
                     contentType = { _, _ -> "scheduler-task-row" }
                 ) { index, task ->
-                    LazyGroupItem(index = index, lastIndex = state.tasks.lastIndex) {
+                    LazyGroupItem {
                         SchedulerTaskRow(
                             task = task,
                             onClick = { viewModel.openDetail(task.id) },

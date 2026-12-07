@@ -175,7 +175,7 @@ internal fun SubAgentsSection(
                         key = { _, entry -> "project:${entry.name}" },
                         contentType = { _, _ -> "agent-row" }
                     ) { index, entry ->
-                        LazyGroupItem(index = index, lastIndex = projectAgents.lastIndex) {
+                        LazyGroupItem {
                             SubAgentRow(
                                 entry = entry,
                                 onDelete = { onDelete(entry) },
@@ -207,7 +207,7 @@ internal fun SubAgentsSection(
                         key = { _, entry -> "global:${entry.name}" },
                         contentType = { _, _ -> "agent-row" }
                     ) { index, entry ->
-                        LazyGroupItem(index = index, lastIndex = globalAgents.lastIndex) {
+                        LazyGroupItem {
                             SubAgentRow(
                                 entry = entry,
                                 onDelete = { onDelete(entry) },
