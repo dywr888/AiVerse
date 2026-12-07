@@ -164,7 +164,10 @@ androidComponents {
 android {
     namespace = "com.aiverse"
     compileSdk = 36
-    buildToolsVersion = "35.0.0"
+    // 不能降到 35.0.0：该版本的 aidl.exe 会把命令行原文写进生成 .java 的首部注释，Windows 路径里的
+    // `\universalDebug` 被 javac 当成 Unicode 转义，报“非法的 Unicode 转义”（仅 universal flavor 会踩到）。
+    // 官方在 35.0.1 修复（issuetracker.google.com/issues/354735915），保持与 AGP 8.9 默认值同一版本线。
+    buildToolsVersion = "35.0.1"
 
     signingConfigs {
         create("release") {
@@ -530,7 +533,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // 迁移测试：MigrationTestHelper + Robolectric（在 JVM 上跑 Room 迁移，需真实 resources）
     testImplementation("androidx.room:room-testing:2.7.1")
-    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     // Robolectric 4.15.1 传递依赖的 conscrypt-openjdk-uber 2.5.2 只打包了 x86_64/osx-x86_64 native，
     // 不含 linux-aarch_64：在 ARM64 Linux 宿主上引导 SDK28 平台时 System.loadLibrary("conscrypt_openjdk_jni")
     // 会 UnsatisfiedLinkError，使仅有的 3 个 Robolectric 测试（ChatAnimations/GestureAndScale/TerminalFontResize）全失败。
