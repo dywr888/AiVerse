@@ -616,8 +616,7 @@ fun ChatDrawerContent(
                     if (index > 0) SettingsDivider()
                     SettingsRow(
                         icon = pluginPageIcon(entry.icon),
-                        title = entry.title.resolve(pluginLanguageTag),
-                        subtitle = stringResource(R.string.plugins_ext_entry_subtitle, entry.pluginId),
+                        title = entry.title.resolve(pluginLanguageTag).ifBlank { entry.pluginId },
                         onClick = {
                             val page = entry.page
                             if (page != null) openPluginPage(page, currentSessionId)

@@ -248,6 +248,10 @@ internal fun ChatInputBar(
     thinkingSheetOpenSignal: Int = 0,
     /** 外部触发打开工作区选择抽屉的信号：每次递增时打开（供斜杠命令 /workspace 调用）。 */
     folderSheetOpenSignal: Int = 0,
+    /** 外部在当前光标/选区处插入草稿的信号：每次递增执行一次插入（#482）。 */
+    draftInsertSignal: Int = 0,
+    /** 配合 [draftInsertSignal] 待插入的文本；有选区替换选区，写完光标停插入末尾。 */
+    draftInsertText: String = "",
     onSelectModelInOnboarding: (() -> Unit)? = null,
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 长按模型图标时打开 AI 供应商设置页。 */
@@ -320,6 +324,18 @@ internal fun ChatInputBar(
         if (inputFieldValue.text != value) {
             inputFieldValue = TextFieldValue(value, TextRange(value.length))
         }
+    }
+    // 外部请求在光标/选区处插入草稿（#482）：有选区替换选区，无选区在光标处插入，
+    // 写完光标停在插入内容末尾。信号为 0 表示尚无请求，不执行。
+    LaunchedEffect(draftInsertSignal) {
+        if (draftInsertSignal == 0) return@LaunchedEffect
+        val current = inputFieldValue
+        val start = current.selection.min.coerceIn(0, current.text.length)
+        val end = current.selection.max.coerceIn(0, current.text.length)
+        val newText = current.text.substring(0, start) + draftInsertText + current.text.substring(end)
+        val newCursor = start + draftInsertText.length
+        inputFieldValue = TextFieldValue(newText, TextRange(newCursor))
+        onValueChange(newText)
     }
     // 命令名后出现空格（进入参数/正文）或 @（文件引用优先）即退出选命令阶段
     val slashArgs = value.substringAfter('/', "")

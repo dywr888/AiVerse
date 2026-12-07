@@ -62,7 +62,7 @@ All scoped to the current workspace.
 | `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
 | `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`; actually sends a conversational turn |
-| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false) | `{ accepted }` |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ accepted }` |
 | `host.chat.stop` | `sessionId` | `{ accepted }` |
 | `host.chat.openSession` | `sessionId` | navigates to the session |
 | `host.chat.getSession` | `sessionId` | `{ session }` |

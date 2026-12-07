@@ -431,6 +431,12 @@ class AIAgentViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /** 外部请求在输入框光标/选区处插入文本：信号每次递增触发输入框执行一次插入（#482）。 */
+    private val _draftInsertSignal = MutableStateFlow(0)
+    val draftInsertSignal: StateFlow<Int> = _draftInsertSignal.asStateFlow()
+    private val _draftInsertText = MutableStateFlow("")
+    val draftInsertText: StateFlow<String> = _draftInsertText.asStateFlow()
+
     fun updateInputDraft(text: String) {
         val id = _currentSessionId.value ?: return
         updateInputDraftFor(id, text)
@@ -2888,13 +2894,20 @@ class AIAgentViewModel @Inject constructor(
                 val target = request.sessionId ?: _currentSessionId.value ?: ensureSession()
                 if (target.isBlank() || sessionUseCase.getSessionById(target) == null) return
                 updateSelectedSessionId(target)
-                val next = if (request.append) {
-                    val existing = _inputDrafts.value[target].orEmpty()
-                    if (existing.isBlank()) request.text else existing.trimEnd() + "\n\n" + request.text
+                if (request.insertAtCursor && target == _currentSessionId.value) {
+                    // 当前会话：光标/选区在输入框内，ViewModel 取不到，交给输入框在原位插入；
+                    // 有选区替换选区，写完光标停在插入内容末尾。
+                    _draftInsertText.value = request.text
+                    _draftInsertSignal.value = _draftInsertSignal.value + 1
                 } else {
-                    request.text
+                    val next = if (request.append) {
+                        val existing = _inputDrafts.value[target].orEmpty()
+                        if (existing.isBlank()) request.text else existing.trimEnd() + "\n\n" + request.text
+                    } else {
+                        request.text
+                    }
+                    updateInputDraft(next)
                 }
-                updateInputDraft(next)
             }
             is AgentChatRequest.Delete -> deleteSession(request.sessionId)
             is AgentChatRequest.Send, is AgentChatRequest.Stop -> Unit

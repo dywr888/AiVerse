@@ -180,7 +180,8 @@ class PluginChatService @Inject constructor(
         val text = optionalString(params, "text") ?: throw paramInvalid("text required")
         if (text.length > MAX_MESSAGE_CHARS) throw paramInvalid("text too long")
         val append = optionalBoolean(params, "append") ?: false
-        submit(AgentChatRequest.SetDraft(sessionId, text, append))
+        val insertAtCursor = optionalString(params, "at")?.trim() == "cursor"
+        submit(AgentChatRequest.SetDraft(sessionId, text, append, insertAtCursor))
         return buildJsonObject {
             sessionId?.let { put("sessionId", it) }
             put("accepted", true)

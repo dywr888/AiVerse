@@ -62,7 +62,7 @@
 | `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
 | `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`；真正发送一轮对话 |
-| `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false） | `{ accepted }` |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false）, `at?`（`"cursor"` 在当前光标/选区处插入，有选区替换选区，写完光标停插入末尾） | `{ accepted }` |
 | `host.chat.stop` | `sessionId` | `{ accepted }` |
 | `host.chat.openSession` | `sessionId` | 跳转到该会话 |
 | `host.chat.getSession` | `sessionId` | `{ session }` |
