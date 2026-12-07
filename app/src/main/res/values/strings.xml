@@ -447,6 +447,7 @@
     <string name="plugins_tab_installed">已安装</string>
     <string name="plugins_tab_dev">开发中</string>
     <string name="plugins_tab_store">插件商店</string>
+<string name="plugins_install_cancel">取消安装</string>
     <string name="plugins_settings_title">插件设置</string>
     <string name="plugins_store_sources_label">第三方插件源</string>
     <string name="plugins_source_count">共 %1$d 个来源，点击管理</string>
