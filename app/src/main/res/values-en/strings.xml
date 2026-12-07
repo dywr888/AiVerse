@@ -1954,8 +1954,8 @@
     <string name="git_no_pulls">No pull requests</string>
     <string name="git_pulls_loading">Loading pull requests…</string>
     <string name="git_pulls_load_failed">Failed to load pull requests</string>
-    <string name="git_pulls_not_github">Only GitHub repositories are supported</string>
-    <string name="git_pulls_need_token">Open the key icon on the Git page → Credentials → + to add a github.com token</string>
+    <string name="git_pulls_not_github">Pull requests are supported on GitHub / Gitee / GitCode only</string>
+    <string name="git_pulls_need_token">Open the key icon on the Git page → Credentials → + to add a token for github.com / gitee.com / gitcode.com</string>
     <string name="git_pr_detail">Pull Request Details</string>
     <string name="git_pr_state_open">Open</string>
     <string name="git_pr_state_merged">Merged</string>
