@@ -991,6 +991,31 @@ export interface HostMethodMap {
     params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
     result: PickerAnswer;
   };
+  /** 上游外部会话方法名，与 `host.sessionSource.*` 同义（保留别名以兼容按上游文档写的插件）。 */
+  'host.sessions.upsert': {
+    params: { sourceId: string; sessions: SessionSourceSession[] };
+    result: OkResult;
+  };
+  'host.sessions.replaceAll': {
+    params: { sourceId: string; sessions: SessionSourceSession[] };
+    result: OkResult;
+  };
+  'host.sessions.remove': {
+    params: { sourceId: string; sessionIds: string[] };
+    result: OkResult;
+  };
+  'host.sessions.setLoading': {
+    params: { sourceId: string; loading: boolean };
+    result: OkResult;
+  };
+  'host.sessions.setError': {
+    params: { sourceId: string; error?: string | null };
+    result: OkResult;
+  };
+  'host.sessions.setThinking': {
+    params: { sourceId: string; sessionId: string; visible: boolean; text?: string };
+    result: OkResult;
+  };
   /** 在会话里插问答卡（与模型侧同一套 UI）；超时/忽略/撤回都按 status 返回，不 reject。 */
   'host.sessions.requestQuestion': {
     params: PluginQuestionRequestParams;

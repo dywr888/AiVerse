@@ -348,6 +348,14 @@ class PluginRuntimeManager @Inject constructor(
             "host.permissions.request" -> hostCall { permissionService.request(pluginId, params) }
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
             "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
+            // 上游 #89 的外部会话方法名：与我们的 sessionSource.* 同义，这里保留别名，
+            // 让照上游文档写的插件直接可用。
+            "host.sessions.upsert" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
+            "host.sessions.replaceAll" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
+            "host.sessions.remove" -> hostCall { sessionSourceHostService.removeSessions(pluginId, params) }
+            "host.sessions.setLoading" -> hostCall { sessionSourceHostService.setLoading(pluginId, params) }
+            "host.sessions.setError" -> hostCall { sessionSourceHostService.setError(pluginId, params) }
+            "host.sessions.setThinking" -> hostCall { sessionSourceHostService.setThinking(pluginId, params) }
             "host.sessions.requestQuestion" -> hostCall { chatService.requestQuestion(pluginId, params) }
             "host.sessions.cancelQuestion" -> hostCall { chatService.cancelQuestion(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }

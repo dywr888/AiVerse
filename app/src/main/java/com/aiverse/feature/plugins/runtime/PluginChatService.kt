@@ -250,7 +250,8 @@ class PluginChatService @Inject constructor(
     suspend fun requestQuestion(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
         val workspace = requireWorkspace()
-        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        // 上游插件传的是 `sourceKey|sessionId` 复合 id，这里取后半段落到本机会话。
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim().substringAfterLast('|')
         val session = requireSession(sessionId, workspace)
         val requestId = parseQuestionRequestId(params)
         val questions = parseQuestionItems(params["questions"])
@@ -310,7 +311,7 @@ class PluginChatService @Inject constructor(
     suspend fun cancelQuestion(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
         val workspace = requireWorkspace()
-        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim().substringAfterLast('|')
         val session = requireSession(sessionId, workspace)
         val requestId = parseQuestionRequestId(params)
         val key = QuestionRequestKey(pluginId, session.id, requestId)
