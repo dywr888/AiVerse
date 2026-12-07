@@ -7,27 +7,25 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="https://camo.githubusercontent.com/4ca80c88a74fa4feca87209de443194ed0cc03f310eb2c1d2d145943ada3aeeb/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4b6f746c696e2d3746353246463f7374796c653d666c61742d737175617265266c6f676f3d6b6f746c696e266c6f676f436f6c6f723d7768697465" alt="Kotlin" height="20" />
+    <a href="LICENSE"><img src="docs/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.svg" alt="Kotlin" height="20" />
   </p>
 </p>
 
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/home.png" alt="AiVerse home - AI chat interface with code generation and Markdown rendering" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/git.png" alt="AiVerse Git integration - visual commit history and branch management" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/home.webp" alt="AiVerse home - AI chat with balance and usage panel" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/git.webp" alt="AiVerse Git integration - visual commit history and branch management" width="270"/></td>
     </tr>
     <tr>
       <td align="center">Home · AI Chat</td>
       <td align="center">Git · Commit History</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/container.png" alt="AiVerse container settings - container image management" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/models.png" alt="AiVerse model list - multi-provider model management" width="270"/></td>
+      <td align="center" colspan="2"><img src="docs/screenshots/models.webp" alt="AiVerse model list - multi-provider model management and testing" width="270"/></td>
     </tr>
     <tr>
-      <td align="center">Container · Image Manager</td>
-      <td align="center">Models · Provider List</td>
+      <td align="center" colspan="2">Models · List &amp; Test</td>
     </tr>
   </table>
 </p>
