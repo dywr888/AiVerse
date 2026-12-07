@@ -68,6 +68,13 @@ data class PluginPickerOptionRef(
     val description: String = ""
 )
 
+/** 清单声明的抽屉高度配置（解析前的原始形态，比例为 0..1 小数）。 */
+data class PluginSheetHeightRef(
+    val mode: String = "content",
+    val initial: Float = 0.4f,
+    val max: Float = 0.92f
+)
+
 data class PluginUiEntryRef(
     val id: String,
     val slot: String,
@@ -78,7 +85,10 @@ data class PluginUiEntryRef(
     val confirm: Boolean = false,
     val icon: String = "book",
     /** 静态兜底选项：入口点击后先弹宿主单选选择器，选中再把 selected 交给 handler。 */
-    val picker: List<PluginPickerOptionRef> = emptyList()
+    val picker: List<PluginPickerOptionRef> = emptyList(),
+    /** 外壳形态：缺省 null 按 fullscreen；可选 "sheet" 原生底部抽屉。 */
+    val presentation: String? = null,
+    val sheet: PluginSheetHeightRef? = null
 ) {
     val kind: PluginUiEntryKind
         get() = when {

@@ -109,7 +109,9 @@ class PluginWebBridge(
     @Volatile private var post: (String) -> Unit,
     /** 页面绑定的入口上下文；缓存复用时由页面宿主刷新。 */
     @Volatile private var pageContext: () -> PluginEntryContext = { PluginEntryContext() },
-    @Volatile private var lastPageContext: PluginEntryContext? = null
+    @Volatile private var lastPageContext: PluginEntryContext? = null,
+    /** sheet 形态下页面上报的内容高度（相对屏幕高度 0..1 比例）；非 sheet 页面不调用。 */
+    @Volatile private var onSheetHeight: (Float) -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -321,12 +323,14 @@ class PluginWebBridge(
         theme: () -> String,
         onClosePage: () -> Unit,
         post: (String) -> Unit,
-        pageContext: () -> PluginEntryContext = { PluginEntryContext() }
+        pageContext: () -> PluginEntryContext = { PluginEntryContext() },
+        onSheetHeight: (Float) -> Unit = {}
     ) {
         this.theme = theme
         this.onClosePage = onClosePage
         this.post = post
         this.pageContext = pageContext
+        this.onSheetHeight = onSheetHeight
         val next = pageContext()
         if (lastPageContext != null && lastPageContext != next) postLifecycle("contextChanged")
         lastPageContext = next
@@ -383,6 +387,14 @@ class PluginWebBridge(
         "ui.close" -> {
             mainHandler.post { onClosePage() }
             buildJsonObject { put("ok", true) }
+        }
+
+        "sheet.setHeight" -> {
+            val raw = (params["height"] as? JsonPrimitive)?.content?.toFloatOrNull()
+                ?: throw PluginHostException("PARAM_INVALID", "height required")
+            val ratio = raw.coerceIn(0.1f, 1f)
+            mainHandler.post { onSheetHeight(ratio) }
+            buildJsonObject { put("ok", true); put("height", ratio) }
         }
 
         "ui.overlay" -> {

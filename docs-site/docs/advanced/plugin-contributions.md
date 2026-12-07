@@ -104,6 +104,8 @@
 | `handler` | 二选一 | 进程 handler 名；需要 `runtime` |
 | `confirm` | 否 | 只能配合 `handler`，执行前弹确认框 |
 | `icon` | 否 | ≤ 32，默认 `book` |
+| `presentation` | 否 | 仅 `page` 入口：`fullscreen`（缺省，全屏）或 `sheet`（原生底部抽屉） |
+| `sheet` | 否 | 配 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0..1 比例 |
 
 规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。
 

@@ -92,6 +92,7 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.ui.onBack(handler)` | registers a back handler; last registered runs first; returning `true` consumes the event |
 | `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
 | `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
+| `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0..1 fraction of screen height; the host sizes the drawer to it, overflow scrolls inside the WebView |
 | `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | subscribes to file changes inside the workspace; cancelled automatically when the page closes |
 
 ### The 84 capabilities shared with the process
@@ -154,5 +155,16 @@ Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.even
 All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`, the latter `selection` / `language` / `lineStart` / `lineEnd`.
 
 An action entry may declare `picker: { "items": [{ "id", "label", "description?" }] }` in the manifest: tapping the entry first opens the host single-select picker; after a choice, `selected` (the chosen option id) is passed to the handler, and canceling skips execution. Manifest `items` are only the built-in static fallback; options can also be generated at runtime via `aicode.askUser.pick` / `host.askUser.pick`.
+
+A page entry can declare `"presentation": "sheet"` to render inside a native bottom drawer; the default is `"fullscreen"`, and omitting it keeps the existing behavior. Only `page` entries may declare a drawer, together with:
+
+```json
+"presentation": "sheet",
+"sheet": { "height": { "mode": "content", "initial": 0.4, "max": 0.92 } }
+```
+
+- `mode: "content"`: once the page is ready, call `aicode.sheet.setHeight(height)` to report the content height (0..1 fraction of screen height); the drawer follows the content up to `max`, and overflow scrolls inside the WebView.
+- `mode: "fixed"`: the drawer stays at the `initial` fraction of screen height.
+- Dismiss paths: drag the handle, tap the scrim, press the back button, or call `aicode.ui.close()` from the page. Vertical scrolling inside the content stays with the WebView; there is no "scroll to top then pull down to dismiss" gesture.
 
 `backup.data` is a data slot: manifest parsing and install validation support it, but the host currently has no export item to mount, so declaring it does not show anything on the backup page. Declaring it has two prerequisites: `contributes.backup` must be declared and the hooks must include `backup.export.before`.

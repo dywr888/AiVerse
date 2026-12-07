@@ -969,7 +969,8 @@ class PluginsViewModel @Inject constructor(
         theme: () -> String,
         onClosePage: () -> Unit,
         post: (String) -> Unit,
-        pageContext: () -> PluginEntryContext = { PluginEntryContext() }
+        pageContext: () -> PluginEntryContext = { PluginEntryContext() },
+        onSheetHeight: (Float) -> Unit = {}
     ): PluginWebBridge {
         return PluginWebBridge(
             context = context,
@@ -1004,7 +1005,8 @@ class PluginsViewModel @Inject constructor(
             theme = theme,
             onClosePage = onClosePage,
             post = post,
-            pageContext = pageContext
+            pageContext = pageContext,
+            onSheetHeight = onSheetHeight
         )
     }
 

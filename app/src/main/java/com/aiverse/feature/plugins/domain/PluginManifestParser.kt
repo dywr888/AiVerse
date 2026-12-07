@@ -1,6 +1,8 @@
 package com.aiverse.feature.plugins.domain
 
 import com.aiverse.core.theme.PluginStyleColorTokens
+import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.domain.newmodel.PluginSheetHeight
 import java.net.URI
 import java.net.URISyntaxException
 import kotlinx.serialization.json.Json
@@ -54,7 +56,7 @@ object PluginManifestParser {
     private val CONTRIBUTION_KEYS = setOf("id", "file")
     private val TOOL_KEYS = setOf("id", "title", "description", "inputSchema", "handler")
     private val HOOK_KEYS = setOf("id", "event", "handler", "mode")
-    private val UI_ENTRY_KEYS = setOf("id", "slot", "title", "page", "handler", "confirm", "icon", "picker")
+    private val UI_ENTRY_KEYS = setOf("id", "slot", "title", "page", "handler", "confirm", "icon", "picker", "presentation", "sheet")
     private val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
     private val PROVIDER_KEYS = setOf("id", "name", "description", "format", "baseUrl")
     private val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")
@@ -1187,6 +1189,16 @@ object PluginManifestParser {
                 val confirm = if (confirmRaw != null) (confirmRaw as? JsonPrimitive)?.booleanOrNull else false
                 val icon = item["icon"]?.stringOrNull()?.trim() ?: "book"
                 val picker = readPickerOptions(item["picker"], "$itemPath.picker")
+                val presentationRaw = item["presentation"]?.stringOrNull()?.trim()
+                val presentation = presentationRaw?.takeIf { it == PluginPage.PRESENTATION_SHEET }
+                if (presentationRaw != null &&
+                    presentationRaw != PluginPage.PRESENTATION_FULLSCREEN &&
+                    presentationRaw != PluginPage.PRESENTATION_SHEET
+                ) {
+                    invalid("$itemPath.presentation")
+                    ok = false
+                }
+                val sheet = readSheetHeight(item["sheet"], "$itemPath.sheet", presentation)
                 if (id == null) { invalid("$itemPath.id"); ok = false }
                 if (title == null) { invalid("$itemPath.title"); ok = false }
                 if (slot == null) { invalid("$itemPath.slot"); ok = false }
@@ -1227,6 +1239,13 @@ object PluginManifestParser {
                     invalid("$itemPath.icon")
                     ok = false
                 }
+                if (presentation == PluginPage.PRESENTATION_SHEET) {
+                    if (page == null) { invalid("$itemPath.presentation"); ok = false }
+                }
+                if (item["sheet"] != null && presentation != PluginPage.PRESENTATION_SHEET) {
+                    invalid("$itemPath.sheet")
+                    ok = false
+                }
                 if (ok && id != null && title != null && slot != null) {
                     if (result.any { it.id == id }) {
                         err(PluginErrorCode.DUPLICATE_ID, "$path.$id")
@@ -1240,7 +1259,9 @@ object PluginManifestParser {
                             handler = handler,
                             confirm = confirm == true,
                             icon = icon,
-                            picker = picker
+                            picker = picker,
+                            presentation = presentation,
+                            sheet = sheet
                         )
                     }
                 }
@@ -1269,6 +1290,47 @@ object PluginManifestParser {
                 result += PluginPickerOptionRef(id, label, description)
             }
             return result
+        }
+
+        /**
+         * 解析抽屉高度配置；仅 `presentation: "sheet"` 的入口允许携带。
+         * 清单形状：`"sheet": { "height": { "mode", "initial", "max" } }`。
+         */
+        private fun readSheetHeight(
+            raw: JsonElement?,
+            path: String,
+            presentation: String?
+        ): PluginSheetHeightRef? {
+            if (raw == null) {
+                return if (presentation == PluginPage.PRESENTATION_SHEET) PluginSheetHeightRef() else null
+            }
+            val sheetObj = raw as? JsonObject ?: run { invalid(path); return null }
+            val heightEl = sheetObj["height"]
+            if (heightEl == null) {
+                return if (presentation == PluginPage.PRESENTATION_SHEET) PluginSheetHeightRef() else null
+            }
+            val heightObj = heightEl as? JsonObject ?: run { invalid("$path.height"); return null }
+            val modeRaw = heightObj["mode"]?.stringOrNull()?.trim()
+            val mode = when (modeRaw) {
+                null, PluginSheetHeight.SHEET_MODE_CONTENT -> PluginSheetHeight.SHEET_MODE_CONTENT
+                PluginSheetHeight.SHEET_MODE_FIXED -> PluginSheetHeight.SHEET_MODE_FIXED
+                else -> { invalid("$path.height.mode"); PluginSheetHeight.SHEET_MODE_CONTENT }
+            }
+            val initial = readSheetRatio(
+                heightObj["initial"], "$path.height.initial", PluginSheetHeight.DEFAULT_INITIAL
+            )
+            val max = readSheetRatio(
+                heightObj["max"], "$path.height.max", PluginSheetHeight.DEFAULT_MAX
+            ).coerceAtLeast(initial)
+            return PluginSheetHeightRef(mode = mode, initial = initial, max = max)
+        }
+
+        private fun readSheetRatio(raw: JsonElement?, path: String, fallback: Float): Float {
+            if (raw == null) return fallback
+            val value = (raw as? JsonPrimitive)?.content?.toFloatOrNull()
+                ?: run { invalid(path); return fallback }
+            if (value.isNaN() || value < 0.1f || value > 1f) { invalid(path); return fallback }
+            return value
         }
 
         /** 缺省视为空列表；存在但格式不合法返回 null。 */

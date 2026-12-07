@@ -145,6 +145,7 @@ import com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry
 import com.aiverse.feature.plugins.presentation.PluginActionConfirmDialog
 import com.aiverse.feature.plugins.presentation.PluginChatPageHost
 import com.aiverse.feature.plugins.presentation.PluginEntryContext
+import com.aiverse.feature.plugins.presentation.PluginPageShell
 import com.aiverse.feature.plugins.presentation.PluginSessionUiMapper
 import com.aiverse.feature.plugins.presentation.PluginsViewModel
 import com.aiverse.feature.plugins.presentation.chatSlotEntries
@@ -732,16 +733,17 @@ fun ChatDrawerContent(
     }
 
     activePluginPage?.let { page ->
-        Dialog(
-            onDismissRequest = { activePluginPage = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
+        PluginPageShell(
+            page = page,
+            onClose = { activePluginPage = null }
+        ) { setSheetHeight ->
             PluginChatPageHost(
                 page = page,
                 pluginsViewModel = pluginsViewModel,
                 sessionId = activePluginPageSessionId,
                 onClose = { activePluginPage = null },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onSheetHeight = setSheetHeight
             )
         }
     }
