@@ -352,6 +352,60 @@ export interface PickerOption {
 export type PickerAnswer =
   | { selected: string }
   | { canceled: true }
+
+/** 问答卡选项：label 在同一题内唯一，description 可选。 */
+export interface PluginQuestionOption {
+  label: string;
+  description?: string;
+}
+
+/** 单个问题：每题 2-4 个选项，宿主会再追加一个「其他」自由输入。 */
+export interface PluginQuestionItem {
+  question: string;
+  header?: string;
+  options: PluginQuestionOption[];
+  multiSelect?: boolean;
+}
+
+export interface PluginQuestionAnswer {
+  question: string;
+  selected: string[];
+  customText?: string;
+}
+
+export type PluginQuestionStatus = 'answered' | 'dismissed' | 'cancelled' | 'timeout';
+
+export interface PluginQuestionRequestParams {
+  sessionId: string;
+  /** 幂等键：同一请求 id 在途时宿主返回 `REQUEST_EXISTS`。 */
+  requestId: string;
+  /** 1-4 个问题，每题 2-4 个选项。 */
+  questions: PluginQuestionItem[];
+  /** 等待上限，宿主收紧到 5s-10min，默认 5min。 */
+  timeoutMs?: number;
+}
+
+export interface PluginQuestionResult {
+  requestId: string;
+  sessionId: string;
+  status: PluginQuestionStatus;
+  /** 仅 `status === 'answered'` 时返回。 */
+  answers?: PluginQuestionAnswer[];
+  /** 仅 `status === 'cancelled'` 时返回，例如 `request_cancelled`。 */
+  reason?: string;
+}
+
+export interface PluginQuestionCancelParams {
+  sessionId: string;
+  requestId: string;
+}
+
+export interface PluginQuestionCancelResult {
+  requestId: string;
+  sessionId: string;
+  status: PluginQuestionStatus | 'not_found';
+  cancelled: boolean;
+}
   | { status: 'UNSUPPORTED' };
 
 export interface UserQuestionItem {
@@ -936,6 +990,15 @@ export interface HostMethodMap {
   'host.askUser.pick': {
     params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
     result: PickerAnswer;
+  };
+  /** 在会话里插问答卡（与模型侧同一套 UI）；超时/忽略/撤回都按 status 返回，不 reject。 */
+  'host.sessions.requestQuestion': {
+    params: PluginQuestionRequestParams;
+    result: PluginQuestionResult;
+  };
+  'host.sessions.cancelQuestion': {
+    params: PluginQuestionCancelParams;
+    result: PluginQuestionCancelResult;
   };
 
   // 插件会话源（需清单声明 contributes.sessionSources）

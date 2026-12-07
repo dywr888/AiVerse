@@ -41,6 +41,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -53,7 +54,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 
 /**
  * 插件会话与消息能力。读取范围限定当前工作区；发送消息仍由聊天页 ViewModel 执行，
@@ -79,6 +79,10 @@ class PluginChatService @Inject constructor(
     private val planApprovalManager: PlanApprovalManager,
     private val askPickerManager: AskPickerManager
 ) {
+
+    /** 插件原生问答的待答表（key = 插件 + 会话 + 请求 id），用于幂等与撤回。 */
+    private val questionLock = Any()
+    private val pendingQuestions = LinkedHashMap<QuestionRequestKey, PendingQuestionRequest>()
 
     suspend fun listSessions(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
@@ -237,57 +241,93 @@ class PluginChatService @Inject constructor(
     }
 
     /**
-     * 插件向用户提问（`askUser.ask`）：复用模型侧同一套问答卡（[AskUserQuestionManager] + 面板），
-     * 支持多选与「其他」自由输入；用户忽略/离开时回 `cancelled: true`，不向插件抛 reject。
+     * 插件向用户发起原生结构化问答（`host.sessions.requestQuestion`）。
+     *
+     * 协议与上游 #89 对齐：`requestId` 幂等、`questions` 支持一次多问、`timeoutMs` 超时、
+     * 结果按 `status`（answered / cancelled / dismissed / timeout）返回，不向插件抛 reject。
+     * 卡片复用模型侧同一套 [AskUserQuestionManager] 与面板，因此天然按会话过滤、队首回填。
      */
-    suspend fun askUser(pluginId: String, params: JsonObject): JsonElement {
+    suspend fun requestQuestion(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
         val workspace = requireWorkspace()
         val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
         val session = requireSession(sessionId, workspace)
-        val text = optionalString(params, "question")?.trim().orEmpty()
-        if (text.isEmpty()) throw paramInvalid("question required")
-        if (text.length > MAX_ASK_QUESTION_CHARS) throw paramInvalid("question too long")
-        val header = optionalString(params, "header")?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.take(MAX_ASK_HEADER_CHARS)
-            ?: DEFAULT_ASK_HEADER
-        val multiple = optionalBoolean(params, "multiple") ?: false
-        val rawOptions = params["options"] as? JsonArray ?: JsonArray(emptyList())
-        if (rawOptions.size > MAX_ASK_OPTIONS) throw paramInvalid("too many options")
-        val options = rawOptions.map { element ->
-            val obj = element as? JsonObject ?: throw paramInvalid("option must be an object")
-            val label = PluginHostPaths.requireString(obj, "label").trim()
-            if (label.isEmpty() || label.length > MAX_ASK_OPTION_LABEL) {
-                throw paramInvalid("option label invalid")
-            }
-            val description = (obj["description"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-            if (description.length > MAX_ASK_OPTION_DESCRIPTION) throw paramInvalid("option description too long")
-            QuestionOption(label = label, description = description)
-        }
-        if (options.map { it.label }.distinct().size != options.size) {
-            throw paramInvalid("duplicate option label")
-        }
-        val request = PendingUserQuestion(
-            id = "plugin-ask-${UUID.randomUUID()}",
-            questions = listOf(
-                QuestionItem(
-                    question = text,
-                    header = header,
-                    options = options,
-                    multiSelect = multiple
+        val requestId = parseQuestionRequestId(params)
+        val questions = parseQuestionItems(params["questions"])
+        val timeoutMs = parseQuestionTimeout(params)
+        val key = QuestionRequestKey(pluginId, session.id, requestId)
+        val localId = "plugin-ask-${UUID.randomUUID()}"
+        synchronized(questionLock) {
+            if (pendingQuestions.containsKey(key)) {
+                throw PluginHostException(
+                    "REQUEST_EXISTS",
+                    "question request is already waiting: $requestId"
                 )
-            ),
-            sessionId = session.id
-        )
-        val answer = askUserQuestionManager.awaitAnswer(request)
-        val first = answer.answers.firstOrNull()
-        val submitted = answer.resolution == QuestionResolution.SUBMITTED
+            }
+            if (pendingQuestions.values.count { it.sessionId == session.id } >= MAX_PENDING_QUESTIONS) {
+                throw PluginHostException("QUESTION_LIMIT", "too many pending questions")
+            }
+            pendingQuestions[key] = PendingQuestionRequest(localId = localId, sessionId = session.id)
+        }
+        try {
+            val answer = withTimeoutOrNull(timeoutMs) {
+                askUserQuestionManager.awaitAnswer(
+                    PendingUserQuestion(id = localId, questions = questions, sessionId = session.id)
+                )
+            }
+            val status = when {
+                answer == null -> QuestionStatus.TIMEOUT
+                answer.resolution == QuestionResolution.SUBMITTED -> QuestionStatus.ANSWERED
+                answer.resolution == QuestionResolution.SUPPLEMENT -> QuestionStatus.DISMISSED
+                else -> QuestionStatus.CANCELLED
+            }
+            return buildJsonObject {
+                put("requestId", requestId)
+                put("sessionId", session.id)
+                put("status", status.wire)
+                if (status == QuestionStatus.ANSWERED && answer != null) {
+                    put(
+                        "answers",
+                        JsonArray(
+                            answer.answers.map { item ->
+                                buildJsonObject {
+                                    put("question", item.question)
+                                    put("selected", JsonArray(item.selected.map { JsonPrimitive(it) }))
+                                    item.customText?.let { put("customText", it) }
+                                }
+                            }
+                        )
+                    )
+                }
+                if (status == QuestionStatus.CANCELLED) put("reason", REASON_REQUEST_CANCELLED)
+            }
+        } finally {
+            synchronized(questionLock) { pendingQuestions.remove(key) }
+        }
+    }
+
+    /** 插件撤回尚未回答的提问（`host.sessions.cancelQuestion`）。 */
+    suspend fun cancelQuestion(pluginId: String, params: JsonObject): JsonElement {
+        ensureActive(pluginId)
+        val workspace = requireWorkspace()
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        val session = requireSession(sessionId, workspace)
+        val requestId = parseQuestionRequestId(params)
+        val key = QuestionRequestKey(pluginId, session.id, requestId)
+        val pending = synchronized(questionLock) { pendingQuestions[key] }
         return buildJsonObject {
-            put("cancelled", !submitted)
-            if (submitted) {
-                putJsonArray("selected") { first?.selected?.forEach { add(JsonPrimitive(it)) } }
-                first?.customText?.let { put("text", it) }
+            put("requestId", requestId)
+            put("sessionId", session.id)
+            if (pending == null) {
+                put("status", "not_found")
+                put("cancelled", false)
+            } else {
+                askUserQuestionManager.resolve(
+                    pending.localId,
+                    UserQuestionAnswer(answers = emptyList(), resolution = QuestionResolution.IGNORED)
+                )
+                put("status", QuestionStatus.CANCELLED.wire)
+                put("cancelled", true)
             }
         }
     }
@@ -675,6 +715,78 @@ class PluginChatService @Inject constructor(
     private fun capText(value: String, max: Int): String =
         if (value.length <= max) value else value.take(max)
 
+    private fun parseQuestionRequestId(params: JsonObject): String {
+        val value = PluginHostPaths.requireString(params, "requestId").trim()
+        if (value.isEmpty()) throw paramInvalid("requestId must be a non-empty string")
+        if (value.length > MAX_REQUEST_ID_CHARS) throw paramInvalid("requestId is too long")
+        return value
+    }
+
+    private fun parseQuestionTimeout(params: JsonObject): Long {
+        val raw = (params["timeoutMs"] as? JsonPrimitive)?.longOrNull ?: return DEFAULT_QUESTION_TIMEOUT_MS
+        return raw.coerceIn(MIN_QUESTION_TIMEOUT_MS, MAX_QUESTION_TIMEOUT_MS)
+    }
+
+    private fun parseQuestionItems(element: JsonElement?): List<QuestionItem> {
+        val array = element as? JsonArray ?: throw paramInvalid("questions must be an array")
+        if (array.isEmpty()) throw paramInvalid("questions must not be empty")
+        if (array.size > MAX_QUESTION_ITEMS) throw paramInvalid("too many questions")
+        return array.mapIndexed { index, raw ->
+            val obj = raw as? JsonObject
+                ?: throw paramInvalid("questions[$index] must be an object")
+            val text = (obj["question"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if (text.isEmpty()) throw paramInvalid("questions[$index].question is required")
+            if (text.length > MAX_QUESTION_CHARS) throw paramInvalid("questions[$index].question is too long")
+            val header = (obj["header"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                .take(MAX_QUESTION_HEADER_CHARS)
+            val multiSelect = (obj["multiSelect"] as? JsonPrimitive)?.booleanOrNull ?: false
+            val optionArray = obj["options"] as? JsonArray
+                ?: throw paramInvalid("questions[$index].options must be an array")
+            if (optionArray.size !in MIN_QUESTION_OPTIONS..MAX_QUESTION_OPTIONS) {
+                throw paramInvalid("questions[$index].options must contain 2-4 items")
+            }
+            val labels = HashSet<String>(optionArray.size)
+            val options = optionArray.mapIndexed { optionIndex, optionRaw ->
+                val option = optionRaw as? JsonObject
+                    ?: throw paramInvalid("questions[$index].options[$optionIndex] must be an object")
+                val label = (option["label"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                if (label.isEmpty() || label.length > MAX_QUESTION_OPTION_LABEL) {
+                    throw paramInvalid("questions[$index].options[$optionIndex].label is invalid")
+                }
+                if (!labels.add(label)) throw paramInvalid("duplicate option label: $label")
+                val description = (option["description"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                if (description.length > MAX_QUESTION_OPTION_DESCRIPTION) {
+                    throw paramInvalid("questions[$index].options[$optionIndex].description is too long")
+                }
+                QuestionOption(label = label, description = description)
+            }
+            QuestionItem(
+                question = text,
+                header = header,
+                options = options,
+                multiSelect = multiSelect
+            )
+        }
+    }
+
+    private enum class QuestionStatus(val wire: String) {
+        ANSWERED("answered"),
+        DISMISSED("dismissed"),
+        CANCELLED("cancelled"),
+        TIMEOUT("timeout")
+    }
+
+    private data class QuestionRequestKey(
+        val pluginId: String,
+        val sessionId: String,
+        val requestId: String
+    )
+
+    private data class PendingQuestionRequest(
+        val localId: String,
+        val sessionId: String
+    )
+
     private companion object {
         const val DEFAULT_LIST_LIMIT = 50
         const val MAX_LIST_LIMIT = 200
@@ -689,12 +801,19 @@ class PluginChatService @Inject constructor(
         const val MAX_ATTACHMENTS = 20
         const val MAX_APPROVAL_DETAIL_CHARS = 4_000
         const val MAX_CUSTOM_ANSWER_CHARS = 2_000
-        const val MAX_ASK_QUESTION_CHARS = 500
-        const val MAX_ASK_HEADER_CHARS = 12
-        const val MAX_ASK_OPTIONS = 4
-        const val MAX_ASK_OPTION_LABEL = 60
-        const val MAX_ASK_OPTION_DESCRIPTION = 300
-        const val DEFAULT_ASK_HEADER = "插件"
+        const val MAX_QUESTION_CHARS = 500
+        const val MAX_QUESTION_HEADER_CHARS = 64
+        const val MIN_QUESTION_OPTIONS = 2
+        const val MAX_QUESTION_OPTIONS = 4
+        const val MAX_QUESTION_OPTION_LABEL = 200
+        const val MAX_QUESTION_OPTION_DESCRIPTION = 1_000
+        const val MAX_QUESTION_ITEMS = 4
+        const val MAX_REQUEST_ID_CHARS = 200
+        const val MAX_PENDING_QUESTIONS = 3
+        const val DEFAULT_QUESTION_TIMEOUT_MS = 300_000L
+        const val MIN_QUESTION_TIMEOUT_MS = 5_000L
+        const val MAX_QUESTION_TIMEOUT_MS = 600_000L
+        const val REASON_REQUEST_CANCELLED = "request_cancelled"
         const val PICK_PROTOCOL_VERSION = 1L
         const val MAX_PICK_OPTIONS = 20
         const val MAX_PICK_TITLE = 200

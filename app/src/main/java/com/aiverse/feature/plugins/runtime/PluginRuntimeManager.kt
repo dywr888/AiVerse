@@ -348,7 +348,8 @@ class PluginRuntimeManager @Inject constructor(
             "host.permissions.request" -> hostCall { permissionService.request(pluginId, params) }
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
             "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
-            "host.askUser.ask" -> hostCall { chatService.askUser(pluginId, params) }
+            "host.sessions.requestQuestion" -> hostCall { chatService.requestQuestion(pluginId, params) }
+            "host.sessions.cancelQuestion" -> hostCall { chatService.cancelQuestion(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }
             "host.clipboard.write" -> hostCall {
                 systemService.clipboardWrite(pluginId, PluginHostPaths.requireString(params, "text"))
