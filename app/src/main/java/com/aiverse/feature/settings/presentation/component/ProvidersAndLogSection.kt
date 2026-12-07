@@ -82,7 +82,7 @@ internal fun ProvidersSection(
     selection: ListSelectionState,
     onEdit: (AIProviderConfig) -> Unit,
     onDelete: (AIProviderConfig) -> Unit,
-    onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
+    onReorder: (List<AIProviderConfig>) -> Unit,
     onBatchDelete: (Set<String>) -> Unit,
     onBatchSetEnabled: (Set<String>, Boolean) -> Unit,
     onTogglePin: (String, Boolean) -> Unit
@@ -101,18 +101,22 @@ internal fun ProvidersSection(
         EmptyHint(stringResource(R.string.providers_empty))
         return
     }
+    // 拖拽期间列表由本地顺序驱动：reorderable 要求 onMove 返回前数据已更新，
+    // 若每次 onMove 都写库再由 Room Flow 回流，异步落盘会把内存顺序回写覆盖，
+    // 松手时被拖项先弹回原位、再随回流数据二次落位。故只改本地，松手一次性持久化。
+    var localProviders by remember { mutableStateOf(providers) }
     // 置顶的提供商归入「常用」专区，其余进「其他」；两区内各自保持原有 sortOrder 顺序。
-    val pinnedProviders = remember(providers) { providers.filter { it.pinned } }
-    val otherProviders = remember(providers) { providers.filter { !it.pinned } }
+    val pinnedProviders = remember(localProviders) { localProviders.filter { it.pinned } }
+    val otherProviders = remember(localProviders) { localProviders.filter { !it.pinned } }
     val isSectioned = pinnedProviders.isNotEmpty()
     val lazyListState = rememberLazyListState()
-    // 无置顶时是单列表，LazyColumn 索引与 providers 一一对应；有置顶后列表变成
+    // 无置顶时是单列表，LazyColumn 索引与 localProviders 一一对应；有置顶后列表变成
     // 「常用标题 + 常用区 + 其他标题 + 其他区」，Lazy 索引带上了两个 header 的偏移。
-    // 拖拽只在同一分区内生效：把分区内的局部位置换算回 providers 的全局索引，
-    // 再交给上层重排，跨区拖动（落到 header 或另一区）直接忽略，避免把置顶项拖进其他区。
+    // 拖拽只在同一分区内生效：把分区内的局部位置换算回 localProviders 的全局索引，
+    // 在本地顺序上重排，跨区拖动（落到 header 或另一区）直接忽略，避免把置顶项拖进其他区。
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         if (!isSectioned) {
-            onReorder(from.index, to.index)
+            localProviders = localProviders.toMutableList().apply { add(to.index, removeAt(from.index)) }
             return@rememberReorderableLazyListState
         }
         val pinnedStart = 1
@@ -132,11 +136,15 @@ internal fun ProvidersSection(
         }
         val fromProvider = section[sectionFrom]
         val toProvider = section[sectionTo]
-        val globalFrom = providers.indexOfFirst { it.id == fromProvider.id }
-        val globalTo = providers.indexOfFirst { it.id == toProvider.id }
+        val globalFrom = localProviders.indexOfFirst { it.id == fromProvider.id }
+        val globalTo = localProviders.indexOfFirst { it.id == toProvider.id }
         if (globalFrom >= 0 && globalTo >= 0 && globalFrom != globalTo) {
-            onReorder(globalFrom, globalTo)
+            localProviders = localProviders.toMutableList().apply { add(globalTo, removeAt(globalFrom)) }
         }
+    }
+    // 外部改动（增删、置顶、编辑）回灌本地顺序；拖拽中不覆盖，避免把用户正在拖的列表拽回旧序。
+    LaunchedEffect(providers) {
+        if (!reorderableState.isAnyItemDragging) localProviders = providers
     }
     val hapticFeedback = LocalHapticFeedback.current
     // 非拖拽态阴影跟随 SettingsGroup 规则（浅色玻璃 0 / 否则 elevationSm），拖拽态升到 elevationMd。
@@ -170,7 +178,8 @@ internal fun ProvidersSection(
                         reorderableState = reorderableState,
                         enableDrag = true,
                         hapticFeedback = hapticFeedback,
-                        restElevation = restElevation
+                        restElevation = restElevation,
+                        onDragFinished = { onReorder(localProviders) }
                     )
                 }
             } else {
@@ -191,7 +200,8 @@ internal fun ProvidersSection(
                         reorderableState = reorderableState,
                         enableDrag = true,
                         hapticFeedback = hapticFeedback,
-                        restElevation = restElevation
+                        restElevation = restElevation,
+                        onDragFinished = { onReorder(localProviders) }
                     )
                 }
                 item(key = "section_other") {
@@ -211,7 +221,8 @@ internal fun ProvidersSection(
                         reorderableState = reorderableState,
                         enableDrag = true,
                         hapticFeedback = hapticFeedback,
-                        restElevation = restElevation
+                        restElevation = restElevation,
+                        onDragFinished = { onReorder(localProviders) }
                     )
                 }
             }
@@ -320,7 +331,8 @@ private fun LazyItemScope.ProviderCard(
     reorderableState: ReorderableLazyListState,
     enableDrag: Boolean,
     hapticFeedback: HapticFeedback,
-    restElevation: androidx.compose.ui.unit.Dp
+    restElevation: androidx.compose.ui.unit.Dp,
+    onDragFinished: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
     ReorderableItem(
@@ -366,6 +378,7 @@ private fun LazyItemScope.ProviderCard(
                         },
                         onDragStopped = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                            onDragFinished()
                         }
                     )
                 }

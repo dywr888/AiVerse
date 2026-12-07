@@ -4065,17 +4065,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** 提供商列表长按拖拽排序：同步更新内存顺序（reorderable 库要求 onMove 返回前列表已更新，否则拖拽项闪烁），再异步持久化 sortOrder。 */
-    fun reorderProviders(fromIndex: Int, toIndex: Int) {
-        if (fromIndex == toIndex) return
-        val current = _providers.value
-        if (fromIndex !in current.indices || toIndex !in current.indices) return
-        val reordered = current.toMutableList().apply {
-            add(toIndex, removeAt(fromIndex))
-        }
-        _providers.value = reordered
+    /**
+     * 提供商列表长按拖拽排序：松手时把最终顺序一次性持久化。
+     * 拖拽中的顺序由 UI 本地状态驱动，这里不再逐次写盘——多次异步落盘会被 Room Flow
+     * 回写覆盖，表现为拖拽项回弹后二次落位。
+     */
+    fun reorderProviders(ordered: List<AIProviderConfig>) {
+        if (ordered.map { it.id } == _providers.value.map { it.id }) return
+        _providers.value = ordered
         viewModelScope.launch {
-            repository.reorderProviders(reordered)
+            repository.reorderProviders(ordered)
         }
     }
 
