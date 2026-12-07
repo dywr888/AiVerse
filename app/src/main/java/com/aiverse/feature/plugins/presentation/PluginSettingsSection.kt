@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,9 +54,10 @@ import com.aiverse.R
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.rememberFileShareExport
 import com.aiverse.core.util.FileLogger
-import com.aiverse.feature.settings.presentation.component.SkillMenuRow
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Download
@@ -262,19 +261,21 @@ internal fun PluginSettingsSection(
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        DropdownMenu(
+                        AppDropdownMenu(
                             expanded = detailMoreExpanded,
                             onDismissRequest = { detailMoreExpanded = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { SkillMenuRow(FeatherIcons.Share2, stringResource(R.string.plugins_share)) },
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_share),
+                                icon = FeatherIcons.Share2,
                                 onClick = {
                                     detailMoreExpanded = false
                                     viewModel.exportPlugin(selectedPlugin.id)
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { SkillMenuRow(FeatherIcons.Download, stringResource(R.string.plugins_export)) },
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_export),
+                                icon = FeatherIcons.Download,
                                 onClick = {
                                     detailMoreExpanded = false
                                     exportToSaf = true

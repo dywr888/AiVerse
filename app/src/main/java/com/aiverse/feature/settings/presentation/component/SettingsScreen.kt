@@ -33,8 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -82,6 +80,8 @@ import com.aiverse.feature.plugins.presentation.displayName
 import com.aiverse.feature.plugins.presentation.pluginPageIcon
 import com.aiverse.core.theme.isDynamicColorSupported
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.ListSelectionState
@@ -1171,13 +1171,14 @@ fun SettingsScreen(
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = skillMoreExpanded,
                                     onDismissRequest = { skillMoreExpanded = false }
                                 ) {
                                     // 编辑：进入技能编辑页（保持原有行为）
-                                    DropdownMenuItem(
-                                        text = { SkillMenuRow(FeatherIcons.Edit2, stringResource(R.string.skills_edit)) },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.skills_edit),
+                                        icon = FeatherIcons.Edit2,
                                         onClick = {
                                             skillMoreExpanded = false
                                             editingSkill = entry
@@ -1186,16 +1187,18 @@ fun SettingsScreen(
                                         }
                                     )
                                     // 分享：把整个技能目录打包 zip 走系统分享（与批量分享一致，脚本/资源不丢）
-                                    DropdownMenuItem(
-                                        text = { SkillMenuRow(FeatherIcons.Share2, stringResource(R.string.skills_share)) },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.skills_share),
+                                        icon = FeatherIcons.Share2,
                                         onClick = {
                                             skillMoreExpanded = false
                                             shareSkillEntries(listOf(entry))
                                         }
                                     )
                                     // 导出：把技能目录打包 zip，用 SAF 存到本地
-                                    DropdownMenuItem(
-                                        text = { SkillMenuRow(FeatherIcons.Download, stringResource(R.string.skills_export)) },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.skills_export),
+                                        icon = FeatherIcons.Download,
                                         onClick = {
                                             skillMoreExpanded = false
                                             viewModel.buildSkillExportZip(listOf(entry.name to entry.scope)) { bytes ->
@@ -1257,15 +1260,13 @@ fun SettingsScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showLogShareMenu,
                                     onDismissRequest = { showLogShareMenu = false }
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.log_share_current)) },
-                                        leadingIcon = {
-                                            Icon(FeatherIcons.FileText, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.log_share_current),
+                                        icon = FeatherIcons.FileText,
                                         enabled = logViewerState.selectedFileName != null,
                                         onClick = {
                                             showLogShareMenu = false
@@ -1281,11 +1282,9 @@ fun SettingsScreen(
                                             )
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.log_share_all_zip)) },
-                                        leadingIcon = {
-                                            Icon(FeatherIcons.Box, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.log_share_all_zip),
+                                        icon = FeatherIcons.Box,
                                         onClick = {
                                             showLogShareMenu = false
                                             viewModel.prepareShareAllLogs(
@@ -1319,41 +1318,32 @@ fun SettingsScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showLogMoreMenu,
                                     onDismissRequest = { showLogMoreMenu = false }
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.log_path_info)) },
-                                        leadingIcon = {
-                                            Icon(FeatherIcons.Info, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.log_path_info),
+                                        icon = FeatherIcons.Info,
                                         onClick = {
                                             showLogMoreMenu = false
                                             showLogPathDialog = true
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.log_clear_current)) },
-                                        leadingIcon = {
-                                            Icon(FeatherIcons.Trash2, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.log_clear_current),
+                                        icon = FeatherIcons.Trash2,
                                         enabled = logViewerState.files.isNotEmpty(),
                                         onClick = {
                                             showLogMoreMenu = false
                                             clearLogsConfirmCurrentOnly = true
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.log_clear_all), color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = {
-                                            Icon(
-                                                FeatherIcons.Trash2,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        },
+                                    AppMenuItem(
+                                        label = stringResource(R.string.log_clear_all),
+                                        icon = FeatherIcons.Trash2,
+                                        iconTint = MaterialTheme.colorScheme.error,
+                                        textColor = MaterialTheme.colorScheme.error,
                                         onClick = {
                                             showLogMoreMenu = false
                                             clearLogsConfirmCurrentOnly = false

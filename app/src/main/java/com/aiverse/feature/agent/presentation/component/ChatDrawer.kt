@@ -57,14 +57,14 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuDivider
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.expandEnter
 import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.Motion
@@ -1553,119 +1553,89 @@ private fun FileBrowserTab(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    DropdownMenu(
+                    AppDropdownMenu(
                         expanded = showRootMenu,
                         onDismissRequest = { showRootMenu = false }
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_new_file)) },
-                            leadingIcon = { Icon(FeatherIcons.FilePlus, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_new_file),
+                            icon = FeatherIcons.FilePlus,
                             onClick = {
                                 showRootMenu = false
                                 creating = CreateTarget(focusPath, CreateKind.FILE)
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_new_folder)) },
-                            leadingIcon = { Icon(FeatherIcons.FolderPlus, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_new_folder),
+                            icon = FeatherIcons.FolderPlus,
                             onClick = {
                                 showRootMenu = false
                                 creating = CreateTarget(focusPath, CreateKind.FOLDER)
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_import)) },
-                            leadingIcon = { Icon(FeatherIcons.Upload, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_import),
+                            icon = FeatherIcons.Upload,
                             onClick = {
                                 showRootMenu = false
                                 importLauncher.launch(arrayOf("*/*"))
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_search)) },
-                            leadingIcon = { Icon(FeatherIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_search),
+                            icon = FeatherIcons.Search,
                             onClick = {
                                 showRootMenu = false
                                 searchActive = true
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_show_hidden)) },
-                            leadingIcon = { Icon(FeatherIcons.Eye, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (fileTreePrefs.showHiddenFiles) {
-                                    Icon(
-                                        FeatherIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_show_hidden),
+                            icon = FeatherIcons.Eye,
+                            checked = fileTreePrefs.showHiddenFiles,
                             onClick = {
                                 showRootMenu = false
                                 onToggleShowHiddenFiles(!fileTreePrefs.showHiddenFiles)
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_edit_mode)) },
-                            leadingIcon = { Icon(FeatherIcons.Edit2, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (editMode) {
-                                    Icon(
-                                        FeatherIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_edit_mode),
+                            icon = FeatherIcons.Edit2,
+                            checked = editMode,
                             onClick = {
                                 showRootMenu = false
                                 editMode = !editMode
                                 if (editMode) selectedPaths = emptySet()
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_refresh)) },
-                            leadingIcon = { Icon(FeatherIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_refresh),
+                            icon = FeatherIcons.RefreshCw,
                             onClick = {
                                 showRootMenu = false
                                 onRefresh()
                             }
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_sort_name)) },
-                            trailingIcon = {
-                                if (browseSort == BrowseSortMode.NAME) {
-                                    Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                }
-                            },
+                        AppMenuDivider()
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_sort_name),
+                            checked = browseSort == BrowseSortMode.NAME,
                             onClick = {
                                 showRootMenu = false
                                 onBrowseSortChange(BrowseSortMode.NAME)
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_sort_size)) },
-                            trailingIcon = {
-                                if (browseSort == BrowseSortMode.SIZE) {
-                                    Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                }
-                            },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_sort_size),
+                            checked = browseSort == BrowseSortMode.SIZE,
                             onClick = {
                                 showRootMenu = false
                                 onBrowseSortChange(BrowseSortMode.SIZE)
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.file_browser_sort_modified)) },
-                            trailingIcon = {
-                                if (browseSort == BrowseSortMode.MODIFIED) {
-                                    Icon(FeatherIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                }
-                            },
+                        AppMenuItem(
+                            label = stringResource(R.string.file_browser_sort_modified),
+                            checked = browseSort == BrowseSortMode.MODIFIED,
                             onClick = {
                                 showRootMenu = false
                                 onBrowseSortChange(BrowseSortMode.MODIFIED)
@@ -1880,19 +1850,19 @@ private fun FileBrowserTab(
                         IconButton(onClick = { showSelectionMore = true }, modifier = Modifier.size(36.dp)) {
                             Icon(FeatherIcons.MoreHorizontal, contentDescription = stringResource(R.string.common_more), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                         }
-                        DropdownMenu(expanded = showSelectionMore, onDismissRequest = { showSelectionMore = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.file_browser_export)) },
-                                leadingIcon = { Icon(FeatherIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        AppDropdownMenu(expanded = showSelectionMore, onDismissRequest = { showSelectionMore = false }) {
+                            AppMenuItem(
+                                label = stringResource(R.string.file_browser_export),
+                                icon = FeatherIcons.Download,
                                 onClick = {
                                     showSelectionMore = false
                                     exportPendingPaths = selectedPaths
                                     exportLauncher.launch("export_${System.currentTimeMillis()}.zip")
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.file_browser_select_all)) },
-                                leadingIcon = { Icon(FeatherIcons.CheckSquare, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            AppMenuItem(
+                                label = stringResource(R.string.file_browser_select_all),
+                                icon = FeatherIcons.CheckSquare,
                                 onClick = {
                                     showSelectionMore = false
                                     toggleSelectAll()
@@ -1901,9 +1871,9 @@ private fun FileBrowserTab(
                             // 发送至聊天：把选中项按 @引用 追加进当前会话输入框，随后收起侧栏由上层处理。
                             // 本机文件夹无法映射为工作区相对路径，全部选本机条目时隐藏该无效入口（#330）。
                             if (selectedPaths.any { !WorkspacePathMapper.isLocalFolderContainerPath(it) }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.file_browser_send_to_chat)) },
-                                    leadingIcon = { Icon(FeatherIcons.Send, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                AppMenuItem(
+                                    label = stringResource(R.string.file_browser_send_to_chat),
+                                    icon = FeatherIcons.Send,
                                     onClick = {
                                         showSelectionMore = false
                                         onSendSelectionToChat(selectedPaths)

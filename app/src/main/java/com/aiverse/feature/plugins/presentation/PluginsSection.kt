@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +72,7 @@ import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.FloatingTabBar
@@ -105,7 +105,6 @@ import com.aiverse.feature.settings.presentation.component.SettingsEmptyState
 import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsGroupHeader
 import com.aiverse.feature.settings.presentation.component.SettingsRow
-import com.aiverse.feature.settings.presentation.component.SkillMenuRow
 import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
 import compose.icons.FeatherIcons
@@ -365,13 +364,15 @@ internal fun PluginsSection(
                 onExit = { selection.exit() },
                 modifier = Modifier.align(Alignment.BottomCenter),
                 moreActions = {
-                    DropdownMenuItem(
-                        text = { SkillMenuRow(FeatherIcons.Share2, stringResource(R.string.plugins_share)) },
+                    AppMenuItem(
+                        label = stringResource(R.string.plugins_share),
+                        icon = FeatherIcons.Share2,
                         enabled = customOnly,
                         onClick = { onBatchShare(selectedPlugins) }
                     )
-                    DropdownMenuItem(
-                        text = { SkillMenuRow(FeatherIcons.Download, stringResource(R.string.plugins_export)) },
+                    AppMenuItem(
+                        label = stringResource(R.string.plugins_export),
+                        icon = FeatherIcons.Download,
                         enabled = customOnly,
                         onClick = { onBatchExport(selectedPlugins) }
                     )

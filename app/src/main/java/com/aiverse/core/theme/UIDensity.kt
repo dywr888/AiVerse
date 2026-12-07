@@ -62,6 +62,10 @@ data class UIDensityTokens(
     val fieldHeight: Dp,
     /** chip / 小按钮基准高度。 */
     val chipHeight: Dp,
+    /** 图标尺寸档（已按密度缩放）：菜单与列表行图标 / 普通行内图标 / 大号工具图标。 */
+    val iconSm: Dp,
+    val iconMd: Dp,
+    val iconLg: Dp,
     /** 底部悬浮 Tab 栏容器高度（含 6dp 底部留白）。 */
     val tabBarHeight: Dp,
     /** 插件页底部悬浮 Tab 栏的完整预留高度：容器高度 + 底部 margin(6dp) + 阴影/呼吸余量，
@@ -145,6 +149,9 @@ data class UIDensityTokens(
                 touchTarget = (48 * s).dp,
                 fieldHeight = (52 * s).dp,
                 chipHeight = (32 * s).dp,
+                iconSm = (16 * s).dp,
+                iconMd = (18 * s).dp,
+                iconLg = (20 * s).dp,
                 tabBarHeight = (68 * s).dp,
                 pluginTabBarReserve = (74 * s).dp,
                 listCellPaddingVertical = 8.dp,

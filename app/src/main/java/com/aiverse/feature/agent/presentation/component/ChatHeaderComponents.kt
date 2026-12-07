@@ -40,9 +40,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -108,6 +105,9 @@ import com.aiverse.feature.settings.domain.model.WelcomeEntryAction
 import com.aiverse.feature.settings.domain.model.WelcomeIconKind
 import com.aiverse.feature.settings.presentation.component.ModelLogoIcon
 import com.aiverse.feature.settings.presentation.component.welcomeEntryVectorIcon
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuDivider
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.expandEnter
 import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.AppTextField
@@ -482,68 +482,44 @@ private fun HeaderOverflowMenu(
             // 否则目标矩形为空，只剩一层遮罩，用户只能手动点下一步。
             modifier = Modifier.onboardingTarget(OnboardingStep.OPEN_TERMINAL)
         )
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false }
         ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_new_session)) },
-                leadingIcon = {
-                    Icon(
-                        FeatherIcons.Plus,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
+            AppMenuItem(
+                label = stringResource(R.string.chat_new_session),
+                icon = FeatherIcons.Plus,
                 onClick = {
                     menuExpanded = false
                     onNewChat()
                 }
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_message_navigation)) },
-                leadingIcon = {
-                    Icon(
-                        FeatherIcons.MessageCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
+            AppMenuItem(
+                label = stringResource(R.string.chat_message_navigation),
+                icon = FeatherIcons.MessageCircle,
                 onClick = {
                     menuExpanded = false
                     onOpenMessageTimeline()
                 }
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_open_git)) },
-                leadingIcon = {
-                    Icon(
-                        FeatherIcons.GitBranch,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
+            AppMenuItem(
+                label = stringResource(R.string.chat_open_git),
+                icon = FeatherIcons.GitBranch,
                 onClick = {
                     menuExpanded = false
                     onNavigateToGit()
                 }
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.chat_open_terminal)) },
-                leadingIcon = {
-                    Icon(
-                        FeatherIcons.Terminal,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
+            AppMenuItem(
+                label = stringResource(R.string.chat_open_terminal),
+                icon = FeatherIcons.Terminal,
                 onClick = {
                     menuExpanded = false
                     onNavigateToTerminal()
                 }
             )
             if (pluginEntries.isNotEmpty()) {
-                HorizontalDivider()
+                AppMenuDivider()
                 PluginChatHeaderMenuItems(
                     entries = pluginEntries,
                     languageTag = pluginLanguageTag,
