@@ -14,12 +14,13 @@
 | `status.css` | `/status/status.css` | 与官网/下载页同一套设计令牌（暖纸底、墨色按钮、衬线标题、暗色模式） |
 | `status.js` | `/status/status.js` | 拉 `/api/status` 渲染页面，双语取自 `data-*`/`name_en` 字段 |
 | `status.php` | `/status/status.php` | 聚合接口实现（读 SQLite） |
-| `scripts/status-probe.sh` | `/opt/aiverse-status/probe.sh` | 探测脚本，crontab 每 30 分钟跑一次 |
+| `probe.sh` | `/opt/aiverse-status/probe.sh` | 探测脚本，crontab 每 6 小时跑一次 |
 
 ## 数据
 
 - SQLite：`/opt/aiverse-status/status.db`，表 `checks(id, ts, ok, code, ms, err)`，保留 30 天
-- 聚合规则：30 格 × 1 天 = 30 天（每天 00/06/12/18 点各探测 1 次）；格内全失败=中断，成功率 <98%=降级，否则正常；无采样=暂无数据
+- 监控对象：官网首页、接口服务（api.aivapp.cn）、GitCode 下载仓库（gitcode.com/aiverse/aiverse/releases）、GitHub 代理
+- 聚合规则：30 格 × 1 天 = 30 天（每 6 小时探测 1 次，每天 4 个采样）；格内全失败=中断，成功率 <98%=降级，否则正常；无采样=暂无数据
 - 事件：连续失败按 20 分钟间隔合并成一次事件，15 天内展示
 
 ## nginx（关键两条）
@@ -37,5 +38,5 @@ location = /status { return 301 /status/; }
 crontab：
 
 ```
-*/30 * * * * /opt/aiverse-status/probe.sh >> /var/log/aiverse-status.log 2>&1
+0 */6 * * * /opt/aiverse-status/probe.sh >> /var/log/aiverse-status.log 2>&1
 ```

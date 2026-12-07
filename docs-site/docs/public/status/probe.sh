@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# probe.sh — 每 30 分钟探测一次站群四个入口，把结果写进 SQLite。
+# probe.sh — 每 6 小时探测一次站群四个入口，把结果写进 SQLite。
 set -uo pipefail
 
 DB_DIR=/opt/aiverse-status
@@ -24,7 +24,7 @@ sqlite3 "$DB" "CREATE INDEX IF NOT EXISTS idx_checks_mon ON checks(monitor, ts);
 
 NOW=$(date +%s)
 
-# 探测：跟随跳转，最多 15 秒；ok 规则按入口区分（下载站/代理的 4xx 属正常防护响应）
+# 探测：跟随跳转，最多 15 秒；ok 规则按入口区分（代理的 4xx 属正常防护响应）
 probe() {
   local monitor="$1" url="$2" lo="$3" hi="$4"
   local OUT CODE SEC MS ERR
@@ -47,8 +47,8 @@ probe() {
 probe m-www "https://www.aivapp.cn/" 200 400
 # 接口（api）: /releases 返回版本 JSON
 probe m-api "https://api.aivapp.cn/releases" 200 400
-# 下载站（dl）: 带本站 Referer 的目录请求，401/403 也说明服务在线
-probe m-dl "https://dl.aivapp.cn/1.0/" 200 500
+# 下载仓库（gitcode）: 版本发布页返回 2xx/3xx 即说明在线（dl.aivapp.cn 已下线）
+probe m-gitcode "https://gitcode.com/aiverse/aiverse/releases" 200 400
 # GitHub 代理（gh）: 根路径按设计返回 404，4xx 即说明代理在线
 probe m-gh "https://gh.aivapp.cn/" 200 500
 

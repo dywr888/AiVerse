@@ -2,8 +2,8 @@
 /**
  * status.php — AiVerse 服务状态页数据接口。
  * GET /api/status
- * 数据来自本机 SQLite（/opt/aiverse-status/status.db），由 probe.sh 每小时写入一次。
- * 监控四个入口：官网首页 / 接口服务 / 下载站 / GitHub 代理。
+ * 数据来自本机 SQLite（/opt/aiverse-status/status.db），由 probe.sh 每 6 小时写入一次。
+ * 监控四个入口：官网首页 / 接口服务 / GitCode 下载仓库 / GitHub 代理。
  * 对外只暴露聚合结果，不暴露原始探测日志与内部地址。
  */
 
@@ -22,7 +22,7 @@ const GAP       = 8 * 3600;   // 相邻两次失败间隔 ≤8 小时即视为�
 const MONITORS = [
     'm-www' => ['id' => 'm-www', 'name' => '官网首页 www.aivapp.cn', 'name_en' => 'Official site www.aivapp.cn'],
     'm-api' => ['id' => 'm-api', 'name' => '接口服务 api.aivapp.cn', 'name_en' => 'API api.aivapp.cn'],
-    'm-dl'  => ['id' => 'm-dl',  'name' => '下载站 dl.aivapp.cn',   'name_en' => 'Download site dl.aivapp.cn'],
+    'm-gitcode' => ['id' => 'm-gitcode', 'name' => '下载仓库 gitcode.com', 'name_en' => 'Download repo gitcode.com'],
     'm-gh'  => ['id' => 'm-gh',  'name' => 'GitHub 代理 gh.aivapp.cn', 'name_en' => 'GitHub proxy gh.aivapp.cn'],
 ];
 
