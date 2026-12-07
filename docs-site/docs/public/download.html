@@ -289,10 +289,6 @@ html.dark .release-note .md-alert--caution{--ac:#ef8f80;--ac-bg:rgba(239,143,128
 .pkg-actions{display:flex;gap:var(--s-2)}
 .pkg-actions .btn{flex:1}
 /* 校验值：直接平铺官方 MD5 / SHA-256 */
-.pkg-sums{margin-top:var(--s-2);display:flex;flex-direction:column;gap:var(--s-1)}
-.pkg-sums .sums{margin:2px 0;font-size:12px;line-height:1.7;color:var(--text-2);word-break:break-all}
-.pkg-sums .sums code{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:1px 6px;font-size:11px;color:var(--text)}
-.pkg-sums .vstatus.bad{color:#dc2626;font-weight:600}
 .pkg:not(.is-rec) .btn{height:var(--ctl-h-sm)}
 .pkg-hint{margin-top:var(--s-2);font-size:var(--fs-xs);color:var(--text-2)}
 .pkg-hint b{color:var(--text)}
@@ -492,7 +488,7 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         <div class="foot-links">
           <a class="link" href="/versions" target="_blank" rel="noreferrer">查看全部版本<svg class="ic ic-sm"><use href="#i-external"/></svg></a>
         </div>
-        <p class="foot-note">下载即表示你已阅读并同意 <a class="link" href="/terms.html">服务条款</a> 与 <a class="link" href="/privacy.html">隐私政策</a>。</p>
+        <p class="foot-note">安装包由 <a class="link" href="https://gitcode.com/aiverse/aiverse/releases" target="_blank" rel="noreferrer">GitCode 镜像</a> 提供。下载即表示你已阅读并同意 <a class="link" href="/terms.html">服务条款</a> 与 <a class="link" href="/privacy.html">隐私政策</a>。</p>
       </div>
     </div>
   </section>
@@ -502,10 +498,13 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 <script>
 (function(){
   var GH_OWNER='yhdmgf', GH_REPO='AiVerse';
-  // 本站 APK 签发接口：后端用 CDN 签名生成临时下载链接；前端只调接口拿链接，不接触密钥。
-    var SIGN_API='/api/sign';
-  // 给签名接口的所有请求补上前端标记头（服务端会校验）
-  (function(){var _f=window.fetch;window.fetch=function(u,o){o=o||{};try{if(typeof u==='string'&&u.indexOf(SIGN_API)===0){var h=o.headers||{};h['X-AiVerse-Client']='web';o.headers=h;}}catch(e){}return _f(u,o);};})();
+  // 安装包统一走 GitCode 镜像直链：GitHub 与 Gitee 都不再作为下载源。
+  // 路径固定为 releases/download/<tag>/<文件名>，实际 CDN 地址由 GitCode 每次请求自行签发。
+  var GITCODE_OWNER='aiverse', GITCODE_REPO='aiverse';
+  function apkUrl(tag,name){
+    return 'https://gitcode.com/'+GITCODE_OWNER+'/'+GITCODE_REPO+'/releases/download/'
+      +encodeURIComponent(tag)+'/'+encodeURIComponent(name);
+  }
   var state={channel:'stable', data:null};
   var API='/releases';
 
@@ -645,8 +644,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
   /* ---------- 链接构造（文件名带 v = tag） ---------- */
 
   /* ---------- 下载按钮结构：图标槽同时容纳 default / loading / success ---------- */
-  function dlBtn(cls,href,label,signFile){
-    return '<a class="btn '+cls+'" href="'+href+'"'+(signFile?' data-sign="'+signFile+'"':'')+'>'
+  function dlBtn(cls,href,label){
+    return '<a class="btn '+cls+'" href="'+href+'" rel="nofollow">'
       +'<span class="btn-ic">'+ICON('download','i-dl')+'<i class="spin"></i>'+ICON('check','i-check')+'</span>'
       +'<span class="btn-label">'+label+'</span></a>';
   }
@@ -666,43 +665,13 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         +'<p class="pkg-desc">'+p.desc+'</p>';
       var main=p.rec?'btn-primary':'btn-secondary';
 
-      // 正式版/预览版：本站为主（对象存储，文件名与 GitHub Release 一致）+ GitHub 直连备用。
-      var siteFile='/apk/'+a.name;
-      var siteUrl='/get/'+a.name;
+      // 直连 GitCode 镜像同一 tag 下的同名附件：不经本站中转，也不用签名接口。
       html+=head+'<div class="pkg-actions">'
-        +dlBtn(main,siteUrl,'本站下载',siteFile)
-        +'</div>'
-        +'<div class="pkg-sums" data-file="'+siteFile+'"><span class="sk sk-line" style="width:60%"></span></div></article>';
+        +dlBtn(main,apkUrl(tag,a.name),'GitCode 下载')
+        +'</div></article>';
     });
     if(!html) html=emptyState('该版本未找到安装包资源','这个版本没有附带可用的安装包，请切换通道或前往发布页查看。');
     $('pkgs').innerHTML=html;
-  }
-
-  /* ---------- 拉取官方 MD5/SHA-256 并直接平铺到卡片 ---------- */
-  function fillPkgSums(){
-    var boxes=document.querySelectorAll('.pkg-sums');
-    Array.prototype.forEach.call(boxes,function(box){
-      var file=box.getAttribute('data-file');
-      fetch(SIGN_API+'?file='+encodeURIComponent(file.replace(/^\/apk\//,'')))
-        .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-        .then(function(d){
-          box.innerHTML='<div class="sums">MD5 <code>'+esc(d.md5||'—')+'</code></div>'
-            +'<div class="sums">SHA-256 <code>'+esc(d.sha256||'—')+'</code></div>';
-          var card=box.closest('article.pkg');
-          var act=card&&card.querySelector('a.btn');
-          var u=d.url||d.proxy;
-          if(act&&u){
-            act.setAttribute('href',u);
-            act.setAttribute('data-direct','1');
-            act.setAttribute('data-sums',(d.md5||'')+'|'+(d.sha256||''));
-          }
-        })
-        .catch(function(){ fetch('/meta/'+encodeURIComponent(file.replace(/^\/apk\//,'')))
-          .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-          .then(function(d){ box.innerHTML='<div class="sums">MD5 <code>'+esc(d.md5||'—')+'</code></div>'
-            +'<div class="sums">SHA-256 <code>'+esc(d.sha256||'—')+'</code></div>'; })
-          .catch(function(){ box.innerHTML='<div class="vstatus bad">校验值获取失败，请稍后重试</div>'; }); });
-    });
   }
 
   /* ---------- 空状态 / 错误状态 / 骨架 ---------- */
@@ -773,7 +742,6 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
     $('releaseNote').innerHTML=stripRefs(renderMD(cleanNote(rel.body||'（暂无更新日志）')));
 
     renderPkgs(rel);
-    fillPkgSums();
     initThumbs();
   }
 
@@ -800,29 +768,6 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 
   window.addEventListener('resize',function(){ initThumbs(true); });
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ initThumbs(true); });
-
-    /* ---------- 下载点击反馈：只做提示，不拦截原生跳转（href 指向 /get/<名>） ---------- */
-  $('pkgs').addEventListener('click',function(e){
-    var b=e.target.closest('a.btn'); if(!b||b.classList.contains('is-loading')) return;
-    if(b.getAttribute('data-direct')==='1') return;   // href 已是 dl 直链 → 原生跳转
-    var label=b.querySelector('.btn-label'), old=label.textContent;
-    var signFile=b.getAttribute('data-sign');
-    if(!signFile) return;
-    e.preventDefault();
-    b.classList.add('is-loading'); label.textContent='正在生成下载链接…';
-    fetch(SIGN_API+'?file='+encodeURIComponent(signFile.replace(/^\/apk\//,'')))
-      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(function(d){
-        var u=d&&(d.url||d.proxy);
-        if(!u) throw new Error('no url');
-        window.location.href=u;
-      })
-      .catch(function(){
-        var h=b.getAttribute('href');
-        window.location.href=(h&&h.indexOf('http')===0)?h:('/get/'+signFile.replace(/^\/apk\//,''));
-      });
-    setTimeout(function(){ b.classList.remove('is-loading'); label.textContent=old; },2600);
-  });
 
   // 空状态 / 错误状态内的操作
   $('pkgs').addEventListener('click',function(e){
@@ -860,8 +805,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
       })
       .catch(function(){
         $('verBig').textContent='加载失败'; $('verMeta').textContent='';
-        $('releaseNote').innerHTML='<div class="inline-error">'+ICON('alert','ic-sm')+'<span>无法连接 GitHub API，请检查网络后重试。</span></div>';
-        $('pkgs').innerHTML=errorState('无法获取安装包','请检查网络连接后再试，或直接前往下方的发布页下载。');
+        $('releaseNote').innerHTML='<div class="inline-error">'+ICON('alert','ic-sm')+'<span>无法获取版本列表，请检查网络后重试。</span></div>';
+        $('pkgs').innerHTML=errorState('无法获取安装包','请检查网络连接后再试，或直接前往 GitCode 仓库的 Release 页下载。');
         var nb=$('pkgs').querySelector('[data-action="retry"]'); if(nb&&retryBtn){ nb.classList.add('is-error'); setTimeout(function(){ nb.classList.remove('is-error'); },1600); }
         initThumbs();
       });

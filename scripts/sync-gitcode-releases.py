@@ -22,6 +22,8 @@
   - prerelease 标记：API 创建/更新均不生效（网页端才有），GitHub 的 prerelease 状态无法同步
   - 删除 Release：无独立 API；DELETE /tags/{tag} 会连带删除 release（副作用大），
     且 GitCode 未公布附件配额限制，故本脚本不做自动清理
+
+只同步 .apk：GitHub Release 里的 release-body.md 之类正文文件一律跳过。
 """
 
 import json
@@ -208,10 +210,7 @@ def main() -> int:
             existing = gc_releases.get(tag)
             attach_names = set()
             if existing is not None:
-                attach_names = {
-                    a.get("name") for a in existing.get("assets", [])
-                    if a.get("name", "").endswith(".apk")
-                }
+                attach_names = {a.get("name") for a in existing.get("assets", [])}
                 print(f"[跳过创建] {tag}（已存在，APK 附件 {len(attach_names)} 个）")
             else:
                 print(f"[创建] {tag} ...")
@@ -234,6 +233,8 @@ def main() -> int:
             for asset in rel.get("assets", []):
                 name = asset["name"]
                 size = asset["size"]
+                if not name.lower().endswith(".apk"):
+                    continue
                 if size > MAX_ATTACH:
                     print(f"  [跳过] {name}（{size / 1048576:.1f}MB 超过 {MAX_ATTACH // 1048576}MB 上限）")
                     skipped += 1

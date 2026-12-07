@@ -288,10 +288,6 @@ html.dark .release-note .md-alert--caution{--ac:#ef8f80;--ac-bg:rgba(239,143,128
 .pkg-actions{display:flex;gap:var(--s-2)}
 .pkg-actions .btn{flex:1}
 /* Checksums: official MD5 / SHA-256 shown inline */
-.pkg-sums{margin-top:var(--s-2);display:flex;flex-direction:column;gap:var(--s-1)}
-.pkg-sums .sums{margin:2px 0;font-size:12px;line-height:1.7;color:var(--text-2);word-break:break-all}
-.pkg-sums .sums code{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:1px 6px;font-size:11px;color:var(--text)}
-.pkg-sums .vstatus.bad{color:#dc2626;font-weight:600}
 .pkg:not(.is-rec) .btn{height:var(--ctl-h-sm)}
 .pkg-hint{margin-top:var(--s-2);font-size:var(--fs-xs);color:var(--text-2)}
 .pkg-hint b{color:var(--text)}
@@ -491,7 +487,7 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         <div class="foot-links">
           <a class="link" href="/en/versions" target="_blank" rel="noreferrer">All releases<svg class="ic ic-sm"><use href="#i-external"/></svg></a>
         </div>
-        <p class="foot-note">By downloading, you agree to the <a class="link" href="/en/terms.html">Terms of Service</a> and <a class="link" href="/en/privacy.html">Privacy Policy</a>.</p>
+        <p class="foot-note">Packages are served from the <a class="link" href="https://gitcode.com/aiverse/aiverse/releases" target="_blank" rel="noreferrer">GitCode mirror</a>. By downloading, you agree to the <a class="link" href="/en/terms.html">Terms of Service</a> and <a class="link" href="/en/privacy.html">Privacy Policy</a>.</p>
       </div>
     </div>
   </section>
@@ -501,10 +497,13 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 <script>
 (function(){
   var GH_OWNER='yhdmgf', GH_REPO='AiVerse';
-  // 本站 APK 签发接口：后端用 CDN 签名生成临时下载链接；前端只调接口拿链接，不接触密钥。
-  var SIGN_API='/api/sign';
-  // 给签名接口的所有请求补上前端标记头（服务端会校验）
-  (function(){var _f=window.fetch;window.fetch=function(u,o){o=o||{};try{if(typeof u==='string'&&u.indexOf(SIGN_API)===0){var h=o.headers||{};h['X-AiVerse-Client']='web';o.headers=h;}}catch(e){}return _f(u,o);};})();
+  // Packages are served straight from the GitCode mirror: GitHub and Gitee are no longer download sources.
+  // The path is fixed at releases/download/<tag>/<file>; GitCode signs its CDN URL on each request.
+  var GITCODE_OWNER='aiverse', GITCODE_REPO='aiverse';
+  function apkUrl(tag,name){
+    return 'https://gitcode.com/'+GITCODE_OWNER+'/'+GITCODE_REPO+'/releases/download/'
+      +encodeURIComponent(tag)+'/'+encodeURIComponent(name);
+  }
   var state={channel:'stable', data:null};
   var API='/releases';
 
@@ -644,8 +643,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
   /* ---------- 链接构造（文件名带 v = tag） ---------- */
 
   /* ---------- 下载按钮结构：图标槽同时容纳 default / loading / success ---------- */
-  function dlBtn(cls,href,label,signFile){
-    return '<a class="btn '+cls+'" href="'+href+'"'+(signFile?' data-sign="'+signFile+'"':'')+'>'
+  function dlBtn(cls,href,label){
+    return '<a class="btn '+cls+'" href="'+href+'" rel="nofollow">'
       +'<span class="btn-ic">'+ICON('download','i-dl')+'<i class="spin"></i>'+ICON('check','i-check')+'</span>'
       +'<span class="btn-label">'+label+'</span></a>';
   }
@@ -665,36 +664,13 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         +'<p class="pkg-desc">'+p.desc+'</p>';
       var main=p.rec?'btn-primary':'btn-secondary';
 
-      // Stable/Preview: site-first (object storage, same asset name as GitHub release) + GitHub direct as fallback.
-      // The site download is intercepted by data-sign and exchanged for a CDN signed temporary link via the sign endpoint; href falls back to GitHub direct when JS is off.
-      var siteFile='/apk/'+a.name;
-      var siteUrl='/get/'+a.name;
+      // Link straight to the same-named asset under the same tag on the GitCode mirror - no proxy, no signing.
       html+=head+'<div class="pkg-actions">'
-        +dlBtn(main,siteUrl,'Download',siteFile)
-        +'</div>'
-        +'<div class="pkg-sums" data-file="'+siteFile+'"><span class="sk sk-line" style="width:60%"></span></div></article>';
+        +dlBtn(main,apkUrl(tag,a.name),'Download from GitCode')
+        +'</div></article>';
     });
     if(!html) html=emptyState('No packages for this release','This release has no downloadable packages. Try another channel or check the releases page.');
     $('pkgs').innerHTML=html;
-  }
-
-  /* ---------- Fetch official MD5/SHA-256 and render inline ---------- */
-  function fillPkgSums(){
-    var boxes=document.querySelectorAll('.pkg-sums');
-    Array.prototype.forEach.call(boxes,function(box){
-      var file=box.getAttribute('data-file');
-      fetch(SIGN_API+'?file='+encodeURIComponent(file.replace(/^\/apk\//,'')))
-        .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-        .then(function(d){
-          box.innerHTML='<div class="sums">MD5 <code>'+esc(d.md5||'—')+'</code></div>'
-            +'<div class="sums">SHA-256 <code>'+esc(d.sha256||'—')+'</code></div>';
-        })
-        .catch(function(){ fetch('/meta/'+encodeURIComponent(file.replace(/^\/apk\//,'')))
-          .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-          .then(function(d){ box.innerHTML='<div class="sums">MD5 <code>'+esc(d.md5||'—')+'</code></div>'
-            +'<div class="sums">SHA-256 <code>'+esc(d.sha256||'—')+'</code></div>'; })
-          .catch(function(){ box.innerHTML='<div class="vstatus bad">Failed to load checksums, please retry later</div>'; }); });
-    });
   }
 
   /* ---------- 空状态 / 错误状态 / 骨架 ---------- */
@@ -765,7 +741,6 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
     $('releaseNote').innerHTML=stripRefs(renderMD(cleanNote(rel.body||'(No changelog yet)')));
 
     renderPkgs(rel);
-    fillPkgSums();
     initThumbs();
   }
 
@@ -792,25 +767,6 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 
   window.addEventListener('resize',function(){ initThumbs(true); });
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ initThumbs(true); });
-
-    /* ---------- 下载点击反馈：只做提示，不拦截原生跳转（href 指向 /get/<名>） ---------- */
-  $('pkgs').addEventListener('click',function(e){
-    var b=e.target.closest('a.btn'); if(!b||b.classList.contains('is-loading')) return;
-    var label=b.querySelector('.btn-label'), old=label.textContent;
-    var signFile=b.getAttribute('data-sign');
-    if(!signFile) return;
-    e.preventDefault();
-    b.classList.add('is-loading'); label.textContent='Generating link…';
-    fetch(SIGN_API+'?file='+encodeURIComponent(signFile.replace(/^\/apk\//,'')))
-      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(function(d){
-        var u=d&&(d.url||d.proxy);
-        if(!u) throw new Error('no url');
-        window.location.href=u;
-      })
-      .catch(function(){ window.location.href=b.getAttribute('href'); });
-    setTimeout(function(){ b.classList.remove('is-loading'); label.textContent=old; },2600);
-  });
 
   // 空状态 / 错误状态内的操作
   $('pkgs').addEventListener('click',function(e){
@@ -848,8 +804,8 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
       })
       .catch(function(){
         $('verBig').textContent='Failed to load'; $('verMeta').textContent='';
-        $('releaseNote').innerHTML='<div class="inline-error">'+ICON('alert','ic-sm')+'<span>Could not reach the GitHub API. Check your connection and retry.</span></div>';
-        $('pkgs').innerHTML=errorState('Could not fetch packages','Check your network connection and try again, or download directly from the releases page below.');
+        $('releaseNote').innerHTML='<div class="inline-error">'+ICON('alert','ic-sm')+'<span>Could not load the version list. Check your connection and retry.</span></div>';
+        $('pkgs').innerHTML=errorState('Could not fetch packages','Check your network connection and try again, or download directly from the GitCode releases page.');
         var nb=$('pkgs').querySelector('[data-action="retry"]'); if(nb&&retryBtn){ nb.classList.add('is-error'); setTimeout(function(){ nb.classList.remove('is-error'); },1600); }
         initThumbs();
       });
