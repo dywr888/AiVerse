@@ -1621,8 +1621,8 @@ fun SettingsScreen(
                         section = SettingsSection.ProviderEditor
                     },
                     onDelete = { viewModel.deleteProvider(it.id) },
-                    onReorder = { fromIndex, toIndex ->
-                        viewModel.reorderProviders(fromIndex, toIndex)
+                    onReorder = { ordered ->
+                        viewModel.reorderProviders(ordered)
                     },
                     onBatchDelete = { ids -> viewModel.deleteProviders(ids) },
                     onBatchSetEnabled = { ids, enabled -> viewModel.setProvidersEnabled(ids, enabled) },
