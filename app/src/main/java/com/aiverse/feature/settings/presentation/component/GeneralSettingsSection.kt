@@ -413,7 +413,7 @@ internal fun GeneralSettingsSection(
             initialValue = maxSubagentRunning,
             hint = stringResource(R.string.settings_subagent_max_running_input_hint),
             minValue = 1,
-            maxValue = 32,
+            maxValue = 100,
             onConfirm = {
                 onSetMaxSubagentRunning(it)
                 editingMaxSubagentRunning = false

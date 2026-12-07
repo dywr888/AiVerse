@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,8 +64,10 @@ data class SubAgentEvent(
  * 在子会话上启动 AI 工作流；子会话工作流结束时 ViewModel 再发 COMPLETED/FAILED，
  * 父会话据此注入后台通知（类比 terminal 的 notify=true 异步回调）。
  *
- * 同时维护活跃子代理会话 id 集合，供 TaskTool 查询并发上限（最多 [maxRunning] 个运行中，
- * 上限由偏好设置决定，默认见 [GeneralSettingsRepository.DEFAULT_MAX_SUBAGENT_RUNNING]）。
+ * 同时按父会话维护活跃子代理会话 id 集合，供 TaskTool 查询并发上限（每个会话最多
+ * [maxRunning] 个运行中，上限由偏好设置决定，默认见
+ * [GeneralSettingsRepository.DEFAULT_MAX_SUBAGENT_RUNNING]）。名额是**会话级**的：
+ * 一个会话开满上限不影响另一个会话派发，只有同一父会话下的子代理互相占额度。
  * 活跃集合与预留计数都在 [slotLock] 内更新：同一批工具并行执行时多个 task(create)
  * 会并发触达这里，读-改-写不持锁会丢更新（多占或漏占名额）。
  */
@@ -96,40 +97,57 @@ class SubAgentEventBus @Inject constructor(
 
     private val slotLock = Any()
 
-    /** 当前活跃（运行中）的子代理会话 id 集合。 */
+    /** 全部会话合计的活跃（运行中）子代理会话 id，供 UI 与状态展示用。 */
     private val _activeSubSessionIds = MutableStateFlow<Set<String>>(emptySet())
     val activeSubSessionIds: StateFlow<Set<String>> = _activeSubSessionIds.asStateFlow()
 
-    /** 已通过 [tryReserveSlots] 占住、尚未落到具体会话 id 上的名额数。 */
-    @Volatile private var reservedSlots = 0
+    /** 父会话 id → 该会话下运行中的子代理会话 id（并发上限按这个维度计算）。 */
+    private val activeByParent = mutableMapOf<String, MutableSet<String>>()
 
-    /** 运行中的子代理数量（含已预留未创建的）。 */
-    val activeCount: Int get() = synchronized(slotLock) { _activeSubSessionIds.value.size + reservedSlots }
+    /** 父会话 id → 已通过 [tryReserveSlots] 占住、尚未落到具体会话 id 上的名额数。 */
+    private val reservedByParent = mutableMapOf<String, Int>()
 
-    /** 是否已达并发上限（含已预留未创建的）；[maxRunning] 在首帧偏好设置到达前按默认值判定。 */
-    val isFull: Boolean get() = activeCount >= maxRunning
+    /** 某个父会话下运行中的子代理数量（含已预留未创建的）。 */
+    fun activeCountFor(parentSessionId: String): Int = synchronized(slotLock) {
+        (activeByParent[parentSessionId]?.size ?: 0) + (reservedByParent[parentSessionId] ?: 0)
+    }
+
+    /** 全部会话合计的运行中数量（含预留），只用于展示与日志。 */
+    val activeCount: Int get() = synchronized(slotLock) {
+        activeByParent.values.sumOf { it.size } + reservedByParent.values.sum()
+    }
+
+    /** 该父会话是否已达并发上限；[maxRunning] 在首帧偏好设置到达前按默认值判定。 */
+    fun isFull(parentSessionId: String): Boolean = activeCountFor(parentSessionId) >= maxRunning
 
     /**
-     * 为一次批量创建原子地占住 [count] 个并发名额：检查与占位在同一锁内完成，
+     * 为某个父会话的一次批量创建原子地占住 [count] 个并发名额：检查与占位在同一锁内完成，
      * 并行的 task(create) 不会双双通过检查后超额创建。占位后随每个子会话 emit(SPAWNED)
      * 转为正式活跃；创建中途失败用 [releaseSlots] 归还剩余名额。
      */
-    fun tryReserveSlots(count: Int): Boolean {
+    fun tryReserveSlots(parentSessionId: String, count: Int): Boolean {
         if (count <= 0) return true
         synchronized(slotLock) {
-            val active = _activeSubSessionIds.value.size
-            if (active + reservedSlots + count > maxRunning) return false
-            reservedSlots += count
+            val active = activeByParent[parentSessionId]?.size ?: 0
+            val reserved = reservedByParent[parentSessionId] ?: 0
+            if (active + reserved + count > maxRunning) return false
+            reservedByParent[parentSessionId] = reserved + count
             return true
         }
     }
 
     /** 归还 [tryReserveSlots] 占住但未用掉的名额（每个 SPAWNED 自动消耗一个）。 */
-    fun releaseSlots(count: Int) {
+    fun releaseSlots(parentSessionId: String, count: Int) {
         if (count <= 0) return
         synchronized(slotLock) {
-            reservedSlots = (reservedSlots - count).coerceAtLeast(0)
+            val left = (reservedByParent[parentSessionId] ?: 0) - count
+            if (left > 0) reservedByParent[parentSessionId] = left else reservedByParent.remove(parentSessionId)
         }
+    }
+
+    /** 按父会话映射重算全局并集，避免两份状态各自维护后不一致。 */
+    private fun syncUnion() {
+        _activeSubSessionIds.value = activeByParent.values.flatMap { it }.toSet()
     }
 
     /**
@@ -141,12 +159,11 @@ class SubAgentEventBus @Inject constructor(
      * 避免向父代理重复投递通知。
      */
     fun release(subSessionId: String): Boolean = synchronized(slotLock) {
-        var wasActive = false
-        _activeSubSessionIds.update { current ->
-            wasActive = subSessionId in current
-            if (wasActive) current - subSessionId else current
-        }
-        wasActive
+        val owner = activeByParent.entries.firstOrNull { subSessionId in it.value } ?: return false
+        owner.value.remove(subSessionId)
+        if (owner.value.isEmpty()) activeByParent.remove(owner.key)
+        syncUnion()
+        true
     }
 
     fun emit(event: SubAgentEvent) {
@@ -154,12 +171,20 @@ class SubAgentEventBus @Inject constructor(
             // 同步维护活跃集合；SPAWNED 同时把一个预留名额转为正式活跃
             when (event.type) {
                 SubAgentEventType.SPAWNED -> {
-                    _activeSubSessionIds.update { it + event.subSessionId }
-                    reservedSlots = (reservedSlots - 1).coerceAtLeast(0)
+                    activeByParent.getOrPut(event.parentSessionId) { mutableSetOf() }.add(event.subSessionId)
+                    reservedByParent[event.parentSessionId]?.let { left ->
+                        if (left > 1) reservedByParent[event.parentSessionId] = left - 1
+                        else reservedByParent.remove(event.parentSessionId)
+                    }
+                    syncUnion()
                 }
                 SubAgentEventType.COMPLETED, SubAgentEventType.FAILED,
                 SubAgentEventType.STOPPED, SubAgentEventType.DELETED -> {
-                    _activeSubSessionIds.update { it - event.subSessionId }
+                    activeByParent[event.parentSessionId]?.let { ids ->
+                        ids.remove(event.subSessionId)
+                        if (ids.isEmpty()) activeByParent.remove(event.parentSessionId)
+                    }
+                    syncUnion()
                 }
                 SubAgentEventType.MESSAGE_FROM_PARENT, SubAgentEventType.MESSAGE_FROM_SUB,
                 SubAgentEventType.MESSAGE_FROM_PEER -> {

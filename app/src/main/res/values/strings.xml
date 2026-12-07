@@ -260,7 +260,7 @@
     <string name="settings_subagent_max_running">并发上限</string>
     <string name="settings_subagent_max_running_desc">同时运行的子代理数量上限</string>
     <string name="settings_subagent_max_running_count">%1$d 个</string>
-    <string name="settings_subagent_max_running_input_hint">建议 1-32，默认 6</string>
+    <string name="settings_subagent_max_running_input_hint">建议 1-100，默认 20</string>
     <string name="settings_general_input">输入</string>
     <string name="settings_enter_to_send">回车键发送消息</string>
     <string name="settings_enter_to_send_desc">关闭后回车换行，需点发送按钮发送</string>
