@@ -191,7 +191,8 @@ class AnthropicAdapter @Inject constructor(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
         val converted = convertToAnthropicMessages(messages, cacheBreakpointsEnabled)
         val anthropicMessages = converted.messages
