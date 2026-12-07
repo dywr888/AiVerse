@@ -343,6 +343,17 @@ export interface UserQuestionOption {
   description: string;
 }
 
+export interface PickerOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export type PickerAnswer =
+  | { selected: string }
+  | { canceled: true }
+  | { status: 'UNSUPPORTED' };
+
 export interface UserQuestionItem {
   question: string;
   header: string;
@@ -883,7 +894,7 @@ export interface HostMethodMap {
     result: ChatAcceptedResult;
   };
   'host.chat.setDraft': {
-    params: { text: string; sessionId?: string; append?: boolean };
+    params: { text: string; sessionId?: string; append?: boolean; at?: 'cursor' };
     result: ChatDraftAcceptedResult;
   };
   'host.chat.stop': { params: { sessionId: string }; result: ChatAcceptedResult };
@@ -921,6 +932,10 @@ export interface HostMethodMap {
   'host.chat.resolvePlanApproval': {
     params: { sessionId: string; requestId: string; choice: PlanApprovalChoice };
     result: OkResult;
+  };
+  'host.askUser.pick': {
+    params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
+    result: PickerAnswer;
   };
 
   // 插件会话源（需清单声明 contributes.sessionSources）
