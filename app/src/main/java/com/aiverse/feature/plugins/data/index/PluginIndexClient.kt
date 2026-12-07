@@ -22,6 +22,9 @@ import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+/** 用户主动取消下载：属于预期流程，不当作失败展示，也不触发换镜像重试。 */
+class PluginDownloadCancelledException : IOException("插件下载已取消")
+
 data class PluginIndexSnapshot(
     val index: PluginIndexDocument,
     val stale: Boolean,
