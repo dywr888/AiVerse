@@ -20,6 +20,10 @@ Gitee v5 说明：
     文件字段名为 file、带 filename，定位用 release_id（整数）而非 tag
   - 附件上限：Gitee 未公布单文件大小限制，沿用 2GiB 兜底
   - prerelease 标记：本次未依赖，GitHub 的 prerelease 状态不同步
+
+只同步 .apk：GitHub Release 里的 release-body.md 之类正文文件不再上传（历史遗留的
+同名附件会被顺手删掉）。幂等判定按「全部附件名」比对，而不只是 APK，否则非 APK 文件
+每次跑都会重复堆一份。
 """
 
 import json
@@ -149,6 +153,61 @@ def multipart_upload(release_id: int, path: str) -> bool:
     return False
 
 
+def list_attachments(release_id: int) -> list:
+    out = []
+    page = 1
+    while True:
+        batch = gitee_get(f"/releases/{release_id}/attach_files", {"per_page": 100, "page": page})
+        if not isinstance(batch, list):
+            break
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+    return out
+
+
+def delete_attachment(release_id: int, attach_id: int) -> bool:
+    try:
+        http_json(
+            f"{GITEE_API}/releases/{release_id}/attach_files/{attach_id}",
+            method="DELETE",
+            headers={"Authorization": f"Bearer {GITEE_TOKEN}"},
+        )
+        return True
+    except Exception as e:
+        print(f"    删除附件 {attach_id} 失败：{e}")
+        return False
+
+
+JUNK_PREFIXES = ("_up_",)
+
+
+def is_junk_attachment(name: str) -> bool:
+    """历史遗留的重复附件：正文文件、重传前的带前缀副本、带双下划线的旧命名。"""
+    low = name.lower()
+    if low.endswith(".md"):
+        return True
+    if low.startswith(JUNK_PREFIXES):
+        return True
+    if "__" in name:
+        return True
+    return False
+
+
+def prune_junk(release_id: int, tag: str) -> int:
+    """清掉重复/无用附件，保留正式 APK 与源码包。"""
+    removed = 0
+    for att in list_attachments(release_id):
+        name = att.get("name") or ""
+        if not is_junk_attachment(name):
+            continue
+        if delete_attachment(release_id, att["id"]):
+            removed += 1
+            print(f"  [清理] {tag} 删除重复附件 {name}")
+    return removed
+
+
 def list_gitee_releases() -> dict:
     out = {}
     page = 1
@@ -210,7 +269,7 @@ def main() -> int:
     gitee_releases = list_gitee_releases()
     print(f"Gitee 已有 {len(gitee_releases)} 个 Release")
 
-    ok = skipped = failed = 0
+    ok = skipped = failed = pruned = 0
     tmpdir = tempfile.mkdtemp(prefix="gitee-sync-")
     try:
         for rel in sorted(gh_releases, key=lambda r: r["created_at"]):
@@ -220,11 +279,10 @@ def main() -> int:
             attach_names = set()
             if existing is not None:
                 release_id = existing.get("id")
-                attach_names = {
-                    a.get("name") for a in existing.get("assets", [])
-                    if a.get("name", "").endswith(".apk")
-                }
-                print(f"[跳过创建] {tag}（已存在，APK 附件 {len(attach_names)} 个）")
+                # 幂等判定看全部附件名，避免同一个非 APK 文件反复上传
+                attach_names = {a.get("name") for a in list_attachments(release_id)}
+                print(f"[跳过创建] {tag}（已存在，附件 {len(attach_names)} 个）")
+                pruned += prune_junk(release_id, tag)
             else:
                 print(f"[创建] {tag} ...")
                 try:
@@ -254,6 +312,8 @@ def main() -> int:
             for asset in rel.get("assets", []):
                 name = asset["name"]
                 size = asset["size"]
+                if not name.lower().endswith(".apk"):
+                    continue
                 if size > MAX_ATTACH:
                     print(f"  [跳过] {name}（{size / 1048576:.1f}MB 超过 {MAX_ATTACH // 1048576}MB 上限）")
                     skipped += 1
@@ -278,7 +338,7 @@ def main() -> int:
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
-    print(f"\n完成：成功 {ok}，跳过 {skipped}，失败 {failed}")
+    print(f"\n完成：成功 {ok}，跳过 {skipped}，清理 {pruned}，失败 {failed}")
     if failed:
         print("有失败项，重跑本脚本即可续传（已成功的会跳过）。")
     return 1 if failed else 0
