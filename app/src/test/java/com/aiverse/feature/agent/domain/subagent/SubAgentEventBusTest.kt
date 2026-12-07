@@ -20,7 +20,13 @@ class SubAgentEventBusTest {
         val repository = mockk<GeneralSettingsRepository> {
             every { maxSubagentRunningFlow } returns flowOf(limit)
         }
-        return SubAgentEventBus(repository)
+        val bus = SubAgentEventBus(repository)
+        // 上限是构造后在 IO 线程上 collect 偏好设置流写入的，构造返回时可能还是默认值 20；
+        // 用小上限的用例（2 / 6）必须等它落地，否则会拿默认值跑出错误结论。
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (bus.maxRunning != limit && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals("并发上限应取偏好设置流下发的值", limit, bus.maxRunning)
+        return bus
     }
 
     /** 测试里统一的父会话 id；并发名额按它计算。 */
