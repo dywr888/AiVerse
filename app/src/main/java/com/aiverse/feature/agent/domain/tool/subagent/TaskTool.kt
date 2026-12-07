@@ -91,7 +91,7 @@ class TaskTool @Inject constructor(
     }
 
     override val description: String
-        get() = "管理子代理：创建、发消息、读取结果、停止、删除、列出。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；全局最多同时运行 ${eventBus.maxRunning} 个（所有会话共享名额，上限可在偏好设置里调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；档位是否可用取决于用户在设置里的配置，未配置时按继承处理。"
+        get() = "管理子代理：创建、发消息、读取结果、停止、删除、列出。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；每个会话最多同时运行 ${eventBus.maxRunning} 个（名额按会话独立计算，上限可在偏好设置里调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；档位是否可用取决于用户在设置里的配置，未配置时按继承处理。"
 
     /** tasks 数组中单个任务项的 JSON Schema */
     private val taskItemSchema: Map<String, Any> = mapOf(
@@ -282,10 +282,10 @@ class TaskTool @Inject constructor(
 
         // 并发上限：检查与占位在同一锁内原子完成。同一批工具是并行执行的，
         // 「先读计数再创建」的写法会让并行的 task(create) 双双通过检查后超额创建。
-        if (!eventBus.tryReserveSlots(specs.size)) {
-            val currentRunning = eventBus.activeCount
+        if (!eventBus.tryReserveSlots(parentSessionId, specs.size)) {
+            val currentRunning = eventBus.activeCountFor(parentSessionId)
             return ToolResult.Error(
-                "子代理已达上限（全局最多 ${eventBus.maxRunning} 个同时运行，当前已有 $currentRunning 个在运行），无法再同时派发 ${specs.size} 个，请先等待部分完成或用 stop 停止后再创建",
+                "子代理已达上限（本会话最多 ${eventBus.maxRunning} 个同时运行，当前已有 $currentRunning 个在运行），无法再同时派发 ${specs.size} 个，请先等待部分完成或用 stop 停止后再创建",
                 "MAX_SUBAGENTS_REACHED"
             )
         }
@@ -373,7 +373,7 @@ class TaskTool @Inject constructor(
             }
         } finally {
             // 创建中途失败（DB 异常等）时归还没用掉的预留名额，避免名额泄漏到进程重启
-            eventBus.releaseSlots(pendingReserve)
+            eventBus.releaseSlots(parentSessionId, pendingReserve)
         }
 
         val first = createdList.first()
@@ -615,6 +615,9 @@ class TaskTool @Inject constructor(
         val parentSessionId = context.sessionId ?: return ToolResult.Error("缺少会话上下文", "NO_SESSION")
         val subs = chatSessionDao.getSubSessionsByParentOnce(parentSessionId)
         val activeIds = eventBus.activeSubSessionIds.value
+        val runningHere = activeIds.count { id ->
+            subs.any { it.id == id }
+        }
 
         val jsonArray = buildJsonArray {
             subs.forEach { entity ->
@@ -632,7 +635,7 @@ class TaskTool @Inject constructor(
             buildJsonObject {
                 put("subagents", jsonArray)
                 put("count", subs.size)
-                put("runningCount", activeIds.size)
+                put("runningCount", runningHere)
                 put("maxRunning", eventBus.maxRunning)
             }
         )

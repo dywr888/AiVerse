@@ -260,7 +260,7 @@
     <string name="settings_subagent_max_running">Concurrency limit</string>
     <string name="settings_subagent_max_running_desc">Max subagents running at the same time</string>
     <string name="settings_subagent_max_running_count">%1$d</string>
-    <string name="settings_subagent_max_running_input_hint">1-32 recommended, default 6</string>
+    <string name="settings_subagent_max_running_input_hint">1-100 recommended, default 20</string>
     <string name="settings_general_input">Input</string>
     <string name="settings_enter_to_send">Enter key sends message</string>
     <string name="settings_enter_to_send_desc">When off, Enter inserts a newline and you send with the button</string>

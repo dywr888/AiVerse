@@ -90,8 +90,10 @@ class GeneralSettingsRepository @Inject constructor(
         /** 网络重试次数默认 6，与原硬编码值一致。 */
         const val DEFAULT_MAX_NETWORK_RETRIES = 6
 
-        /** 子代理并发上限默认 6，取代原先写死的 5。 */
-        const val DEFAULT_MAX_SUBAGENT_RUNNING = 6
+        /** 每个会话同时运行的子代理上限：默认 20，可调范围 1..100（与上游语义一致）。 */
+        const val DEFAULT_MAX_SUBAGENT_RUNNING = 20
+        const val MIN_SUBAGENT_RUNNING = 1
+        const val MAX_SUBAGENT_RUNNING = 100
 
         /** 自动压缩阈值默认 85%。 */
         const val DEFAULT_COMPACTION_THRESHOLD_PERCENT = 85
@@ -195,13 +197,16 @@ class GeneralSettingsRepository @Inject constructor(
 
     suspend fun restoreMaxNetworkRetries(count: Int) = setMaxNetworkRetries(count)
 
-    /** 同时运行的子代理上限；未设置时回退到 6，下限 1（设成 0 会让子代理彻底不可用）。 */
+    /** 每个会话同时运行的子代理上限；未设置时回退到默认值，超出范围时收敛到 1..100。 */
     val maxSubagentRunningFlow: Flow<Int> = context.generalDataStore.data.map {
-        (it[MAX_SUBAGENT_RUNNING_KEY] ?: DEFAULT_MAX_SUBAGENT_RUNNING).coerceAtLeast(1)
+        (it[MAX_SUBAGENT_RUNNING_KEY] ?: DEFAULT_MAX_SUBAGENT_RUNNING)
+            .coerceIn(MIN_SUBAGENT_RUNNING, MAX_SUBAGENT_RUNNING)
     }
 
     suspend fun setMaxSubagentRunning(count: Int) {
-        context.generalDataStore.edit { it[MAX_SUBAGENT_RUNNING_KEY] = count.coerceAtLeast(1) }
+        context.generalDataStore.edit {
+            it[MAX_SUBAGENT_RUNNING_KEY] = count.coerceIn(MIN_SUBAGENT_RUNNING, MAX_SUBAGENT_RUNNING)
+        }
     }
 
     /** 冷读一次子代理并发上限。 */

@@ -447,7 +447,8 @@ class BackupManagerImpl @Inject constructor(
         firstByteTimeoutSec = if (options.appSettings) generalSettingsRepository.firstByteTimeoutSecSnapshot() else 300,
         streamIdleTimeoutSec = if (options.appSettings) generalSettingsRepository.streamIdleTimeoutSecSnapshot() else 0,
         maxNetworkRetries = if (options.appSettings) generalSettingsRepository.maxNetworkRetriesSnapshot() else 6,
-        subAgentMaxRunning = if (options.appSettings) generalSettingsRepository.maxSubagentRunningSnapshot() else 6,
+        subAgentMaxRunning = if (options.appSettings) generalSettingsRepository.maxSubagentRunningSnapshot()
+            else GeneralSettingsRepository.DEFAULT_MAX_SUBAGENT_RUNNING,
         enterToSend = if (options.appSettings) generalSettingsRepository.enterToSendSnapshot() else false,
         compactionThresholdPercent = if (options.appSettings) generalSettingsRepository.compactionThresholdPercentSnapshot() else 90,
         sendFileMaxSizeMb = if (options.appSettings) generalSettingsRepository.sendFileMaxSizeMbSnapshot() else 100,
