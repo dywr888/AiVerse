@@ -11,12 +11,12 @@ import org.junit.Test
 class ProviderKeyImportTest {
 
     @Test
-    fun `换行分隔的 key 按行序自动编号权重`() {
+    fun `换行分隔的 key 默认权重都是 1`() {
         val result = ProviderKeyImporter.parse("sk-a\nsk-b\nsk-c")
 
         val success = result as ProviderKeyImportResult.Success
         assertEquals(listOf("sk-a", "sk-b", "sk-c"), success.keys.map { it.value })
-        assertEquals(listOf(1, 2, 3), success.keys.map { it.weight })
+        assertEquals(listOf(1, 1, 1), success.keys.map { it.weight })
         assertEquals(0, success.skippedDuplicates)
     }
 
@@ -26,7 +26,7 @@ class ProviderKeyImportTest {
 
         val success = result as ProviderKeyImportResult.Success
         assertEquals(listOf("sk-a", "sk-b"), success.keys.map { it.value })
-        assertEquals(listOf(1, 2), success.keys.map { it.weight })
+        assertEquals(listOf(1, 1), success.keys.map { it.weight })
     }
 
     @Test
@@ -42,8 +42,8 @@ class ProviderKeyImportTest {
         val success = result as ProviderKeyImportResult.Success
         assertEquals(listOf("sk-d"), success.keys.map { it.value })
         assertEquals(3, success.skippedDuplicates)
-        // 新导入的接在已有 3 条后面，权重继续往下排
-        assertEquals(4, success.keys.single().weight)
+        // 已有条目的权重不受影响，新条目默认 1
+        assertEquals(1, success.keys.single().weight)
     }
 
     @Test
@@ -69,7 +69,7 @@ class ProviderKeyImportTest {
 
         val success = result as ProviderKeyImportResult.Success
         assertEquals(listOf("主号", "备用"), success.keys.map { it.name })
-        assertEquals(listOf(0, 2), success.keys.map { it.weight })
+        assertEquals(listOf(0, 1), success.keys.map { it.weight })
     }
 
     @Test

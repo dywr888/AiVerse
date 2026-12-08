@@ -28,7 +28,7 @@ sealed interface ProviderKeyImportResult {
  * 批量粘贴导入多 Key：一行一条，格式 `key[,名称[,权重]]`。
  *
  * - 空行跳过；key 只允许字母、数字和 `-` `_` `.`
- * - 名称可留空；权重可留空，留空时按导入顺序自动编号（空列表从 1 开始，接在已有条目后面继续排；0 表示停用）
+ * - 名称可留空（列表里显示为「密钥 #N」）；权重可留空，留空给 1（所有 Key 平均分流量），写 0 表示停用
  * - 与现有列表重复（key 完全相同）的跳过，不覆盖原有名称与权重；同一批里重复的也只收第一条
  * - 只要有一行不合法，整批失败（返回行号与原因），调用方保留输入让用户改
  */
@@ -65,8 +65,8 @@ object ProviderKeyImporter {
             val name = columns.getOrNull(1).orEmpty()
             val weightColumn = columns.getOrNull(2).orEmpty()
             val weight = if (weightColumn.isEmpty()) {
-                // 接在现有列表后面继续编号：空列表导入就是 1、2、3…
-                existing.size + imported.size + 1
+                // 不写权重就一律给 1，多个 Key 平均分流量；要倾斜自己写第三列。
+                DEFAULT_KEY_WEIGHT
             } else {
                 val parsed = weightColumn.toIntOrNull()
                 if (parsed == null || parsed !in 0..MAX_KEY_WEIGHT) {

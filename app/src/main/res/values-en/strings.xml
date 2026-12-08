@@ -2999,7 +2999,7 @@
     <string name="provider_multi_key_add">Add key</string>
     <string name="provider_multi_key_import">Import keys</string>
     <string name="provider_multi_key_import_title">Import Keys</string>
-    <string name="provider_multi_key_import_hint">One key per line, optionally key,name,weight. Leave weight empty to number them 1, 2, 3… by order; 0 disables. Keys already in the list are skipped</string>
+    <string name="provider_multi_key_import_hint">Just paste one key per line; a blank name shows as "Key #N", weight defaults to 1 (an even split), duplicates are skipped. Use key,name,weight only for uneven traffic; 0 disables</string>
     <string name="provider_multi_key_import_action">Import</string>
     <string name="provider_multi_key_import_empty">No new keys to import — all of them are already in the list</string>
     <string name="provider_multi_key_import_error_line">Line %1$d: %2$s</string>
