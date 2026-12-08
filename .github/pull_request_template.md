@@ -17,22 +17,22 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 - [ ] `Unit tests` 通过
 - [ ] `Gate (build + tests)` 放行
 
-> 失败怎么处理：点进失败 job 看日志定位 → 在本分支修复 → `push`，CI 会自动重跑（同 PR 新提交会取消上一轮）。
+> 失败怎么处理：点进失败 job 看日志定位 → 在本分支修复 → `push` → 重新手动触发一次 `PR 检查`。
 > 单测失败若报 `MavenArtifactFetcher` / `classMethod FAILED`，是 Robolectric 下载抖动，CI 已自动重试一次；仍红才算真回归。
-> 纯文档 / 前端资源改动（`**.md`、`docs-site/**`、图片等）会被 `paths-ignore` 跳过，这三项勾「不适用」。
+> 只改文档 / 前端资源的 PR 可以不跑 `PR 检查`，这三项勾「不适用」。
 
 ## 二、真机验证（编译与单测都绿了再做）
 
 **APK 怎么拿**（不用本地构建）：
 
-1. 在本 PR 的 `Checks` 里点开 **`PR 检查 / Build universal debug`** 这一条，确认编译通过；
-2. 它跑完后会自动再跑一条 **`签名 debug 产物 / Sign universal debug`**（用正式版同一套密钥重签，约 1 分钟），等这条也绿；
-3. 进 **`签名 debug 产物`** 这次 run 的 **Summary → Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`）；
+1. CI **不再跟 PR 自动跑**。到 Actions 页选 **`PR 检查` → Run workflow**，分支选本 PR 的 head 分支，手动触发；
+2. 等 **`Build universal debug`**、**`Unit tests`**、**`Sign universal debug`** 三个 job 都绿（`Sign` 用正式版同一套密钥重签，约 1 分钟）；
+3. 进**这次 run** 的 **Summary → Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`，已重签 v1+v2+v3）；
 4. 要核对证书就下同一次 run 的 `apk-signature-info`（`apksigner verify --print-certs` 的完整输出）；
 5. 装到手机上（包名 `com.aiverse.debug`，与正式版共存；用的是正式版同一套签名，可覆盖安装上一次的 debug 包）；
-6. 产物只保留 7 天，每次 push 会重跑并生成新的 run，**取最新那次**，旧 run 会被自动取消。
+6. 产物只保留 7 天，重新触发会生成新的 run，**取最新那次**。
 
-> 别从 `PR 检查` 那次 run 里下 `app-universal-debug`：那是重签前的原始包，来自 fork 的 PR 只有 runner 临时的 debug 证书（每次 run 都变，覆盖安装会报签名不一致），部分签名工具还会显示「未签名」。
+> `app-universal-debug-raw` 是重签前的原始包，只用于排查签名问题，别装它。
 
 > 单测失败时同样在 Artifacts 里下 `unit-test-reports`，含 XML/HTML 报告，可直接看完整异常栈。
 
