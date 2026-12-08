@@ -23,8 +23,17 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 
 ## 二、真机验证（编译与单测都绿了再做）
 
+**APK 怎么拿**（不用本地构建）：
+
+1. 在本 PR 的 `Checks` 里点开 **`PR 检查 / Build universal debug`** 这一条；
+2. 进 **Summary** 页拉到底部 **Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`）；
+3. 装到手机上（包名 `com.aiverse.debug`，与正式版共存；CI 用的是仓库同一套签名，可直接覆盖上一次 debug 包）；
+4. 产物只保留 7 天，每次 push 会重跑并生成新的 run，**取最新那次**，旧 run 会被自动取消。
+
+> 单测失败时同样在 Artifacts 里下 `unit-test-reports`，含 XML/HTML 报告，可直接看完整异常栈。
+
 - 设备 / 系统：
-- 安装包：`app-universal-debug.apk`（CI artifact）· 或本地构建
+- 安装包：`app-universal-debug.apk`（取自上面 Actions 的 Artifacts）· 或本地构建
 - 验证步骤：
 
   1. 
