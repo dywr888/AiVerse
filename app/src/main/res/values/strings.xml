@@ -2996,6 +2996,16 @@
     <string name="provider_multi_key_item">密钥 #%1$d</string>
     <string name="provider_multi_key_empty">点此添加第一个 Key</string>
     <string name="provider_multi_key_add">添加 Key</string>
+    <string name="provider_multi_key_import">批量导入 Key</string>
+    <string name="provider_multi_key_import_title">批量导入 Key</string>
+    <string name="provider_multi_key_import_hint">直接粘贴，每行一个 Key 就行；名称留空会显示成「密钥 #N」，权重默认 1（多个 Key 平均分流量），重复的自动跳过。要倾斜流量才写 key,名称,权重，0 表示停用</string>
+    <string name="provider_multi_key_import_action">导入</string>
+    <string name="provider_multi_key_import_empty">没有新的 Key 可导入，都与列表重复了</string>
+    <string name="provider_multi_key_import_error_line">第 %1$d 行：%2$s</string>
+    <string name="provider_multi_key_import_error_empty_key">Key 不能为空</string>
+    <string name="provider_multi_key_import_error_invalid_key">Key 只能包含字母、数字和 - _ .</string>
+    <string name="provider_multi_key_import_error_invalid_weight">权重需为 0–%1$d 的整数</string>
+    <string name="provider_multi_key_import_error_too_many_columns">最多三列：key,名称,权重</string>
     <string name="provider_multi_key_name">名称</string>
     <string name="provider_multi_key_weight">调度权重</string>
     <string name="provider_multi_key_weight_hint">默认 1 · ≤ 0 时不参与 · 最大 1,000,000</string>
