@@ -502,6 +502,7 @@ class PluginIndexClient @Inject constructor(
         /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
         const val MAX_RELEASES = 100
         const val MAX_INDEX_BYTES = 2L * 1024 * 1024
-        const val MAX_ARCHIVE_BYTES = 16L * 1024 * 1024
+        /** 与 [com.aiverse.feature.plugins.data.PluginPackageReader.Limits.maxArchiveBytes] 保持一致。 */
+        const val MAX_ARCHIVE_BYTES = 64L * 1024 * 1024
     }
 }
