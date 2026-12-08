@@ -2997,6 +2997,16 @@
     <string name="provider_multi_key_item">Key #%1$d</string>
     <string name="provider_multi_key_empty">Tap to add the first key</string>
     <string name="provider_multi_key_add">Add key</string>
+    <string name="provider_multi_key_import">Import keys</string>
+    <string name="provider_multi_key_import_title">Import Keys</string>
+    <string name="provider_multi_key_import_hint">One key per line, optionally key,name,weight. Leave weight empty to number them 1, 2, 3… by order; 0 disables. Keys already in the list are skipped</string>
+    <string name="provider_multi_key_import_action">Import</string>
+    <string name="provider_multi_key_import_empty">No new keys to import — all of them are already in the list</string>
+    <string name="provider_multi_key_import_error_line">Line %1$d: %2$s</string>
+    <string name="provider_multi_key_import_error_empty_key">Key cannot be empty</string>
+    <string name="provider_multi_key_import_error_invalid_key">A key may contain only letters, digits and - _ .</string>
+    <string name="provider_multi_key_import_error_invalid_weight">Weight must be an integer from 0 to %1$d</string>
+    <string name="provider_multi_key_import_error_too_many_columns">At most three columns: key,name,weight</string>
     <string name="provider_multi_key_name">Name</string>
     <string name="provider_multi_key_weight">Scheduling weight</string>
     <string name="provider_multi_key_weight_hint">Default 1 · ≤ 0 excluded · Max 1,000,000</string>
