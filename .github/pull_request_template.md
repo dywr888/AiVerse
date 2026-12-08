@@ -25,10 +25,14 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 
 **APK 怎么拿**（不用本地构建）：
 
-1. 在本 PR 的 `Checks` 里点开 **`PR 检查 / Build universal debug`** 这一条；
-2. 进 **Summary** 页拉到底部 **Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`）；
-3. 装到手机上（包名 `com.aiverse.debug`，与正式版共存；CI 用的是仓库同一套签名，可直接覆盖上一次 debug 包）；
-4. 产物只保留 7 天，每次 push 会重跑并生成新的 run，**取最新那次**，旧 run 会被自动取消。
+1. 在本 PR 的 `Checks` 里点开 **`PR 检查 / Build universal debug`** 这一条，确认编译通过；
+2. 它跑完后会自动再跑一条 **`签名 debug 产物 / Sign universal debug`**（用正式版同一套密钥重签，约 1 分钟），等这条也绿；
+3. 进 **`签名 debug 产物`** 这次 run 的 **Summary → Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`）；
+4. 要核对证书就下同一次 run 的 `apk-signature-info`（`apksigner verify --print-certs` 的完整输出）；
+5. 装到手机上（包名 `com.aiverse.debug`，与正式版共存；用的是正式版同一套签名，可覆盖安装上一次的 debug 包）；
+6. 产物只保留 7 天，每次 push 会重跑并生成新的 run，**取最新那次**，旧 run 会被自动取消。
+
+> 别从 `PR 检查` 那次 run 里下 `app-universal-debug`：那是重签前的原始包，来自 fork 的 PR 只有 runner 临时的 debug 证书（每次 run 都变，覆盖安装会报签名不一致），部分签名工具还会显示「未签名」。
 
 > 单测失败时同样在 Artifacts 里下 `unit-test-reports`，含 XML/HTML 报告，可直接看完整异常栈。
 

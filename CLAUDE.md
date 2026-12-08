@@ -346,11 +346,13 @@ Room：`feature/agent/data/local/database/AgentDatabase.kt` + 各 DAO。迁移�
 
 **改完编译型代码（`.kt` / `.gradle.kts` / `AndroidManifest.xml`）→ 写好本轮更新公告（见 5.8）→ 一起推分支开 PR（或追加到既有 PR，见 8.3 第 0 条）→ 云端 PR CI（`.github/workflows/pr-check.yml`）自动跑单测 + 迁移对账 + 各项对账 + universal debug 编译冒烟，并把 debug APK 作为 artifact 上传。本地不再强制冒烟，也不跑推送前闸门。** 本地 3GB 堆冒烟仅作可选的快速反馈，内存紧张时建议直接依赖云端产物。只改文档 / 资源文案 / 纯 `.md` 时 PR CI 会因 `paths-ignore` 自动跳过。
 
+**debug 包签名口径（fork PR 必须走重签）**：`pr-check.yml` 的构建跑在 PR 上下文，**来自 fork 的 PR 拿不到仓库 Secrets**，只能用 runner 现场生成的临时 debug 证书（且 `minSdk 26` 下只写 v2 不写 v1，被只读 v1 的工具判成「未签名」、每次 run 覆盖安装报签名不一致）。因此 `.github/workflows/sign-debug.yml` 在 `workflow_run`（基准仓库、可信、不执行 PR 代码）里下载该 run 的产物，用正式版同一套密钥 `zipalign + apksigner` 重签（v1+v2+v3）并重新上传同名 artifact。**真机验证一律取「签名 debug 产物」这次 run 的包**，不要用 `PR 检查` run 里的原始包。
+
 | 用途 | 命令 / 位置 |
 | --- | --- |
 | **日常验证（默认）** | 推 PR，由云端 CI 构建：`.github/workflows/pr-check.yml` |
 | PR CI 自动执行 | 单测 `:app:testUniversalDebugUnitTest` + 编译冒烟 `:app:assembleUniversalDebug` + 迁移对账 + 插件 / 镜像脚本对账，并 `upload-artifact` 上传 debug APK |
-| 取真机验证包 | 在 PR 页面 CI run 的 Artifacts 下载 `app-universal-debug` |
+| 取真机验证包 | 在 PR 页面 **`签名 debug 产物 / Sign universal debug`** 这次 run 的 Artifacts 下载 `app-universal-debug`（已用正式版同一套密钥重签，v1+v2+v3；同 run 的 `apk-signature-info` 是 `apksigner verify` 输出） |
 | 本地可选冒烟（仅快速反馈，非闸门） | `./gradlew :app:assembleUniversalDebug`（容器内务必 3GB 堆 + `sh gradlew`） |
 | 本地手动跑单测 / 迁移对账（仅调试） | `./gradlew :app:testUniversalDebugUnitTest`（建议也带 3GB 堆）/ `python3 scripts/check_migrations.py` |
 | 发版构建 APK / AAB | `./gradlew assembleRelease` / `./gradlew bundleRelease`（由 `android-release.yml` 在打 tag 后执行） |
