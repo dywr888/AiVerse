@@ -17,7 +17,7 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 - [ ] `Unit tests` 通过
 - [ ] `Gate (build + tests)` 放行
 
-> 失败怎么处理：点进失败 job 看日志定位 → 在本分支修复 → `push` → 重新手动触发一次 `PR 检查`。
+> 失败怎么处理：点进失败 job 看日志定位 → 在本分支修复 → `push`，CI 会自动重跑；也可以到 Actions 页手动重跑 `PR 检查`。
 > 单测失败若报 `MavenArtifactFetcher` / `classMethod FAILED`，是 Robolectric 下载抖动，CI 已自动重试一次；仍红才算真回归。
 > 只改文档 / 前端资源的 PR 可以不跑 `PR 检查`，这三项勾「不适用」。
 
@@ -25,7 +25,7 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 
 **APK 怎么拿**（不用本地构建）：
 
-1. CI **不再跟 PR 自动跑**。到 Actions 页选 **`PR 检查` → Run workflow**，分支选本 PR 的 head 分支，手动触发；
+1. 提 PR 或推新提交后 CI 会**自动跑** `PR 检查`；想重跑就到 Actions 页选 **`PR 检查` → Run workflow**，分支选本 PR 的 head 分支；
 2. 等 **`Build universal debug`**、**`Unit tests`**、**`Sign universal debug`** 三个 job 都绿（`Sign` 用正式版同一套密钥重签，约 1 分钟）；
 3. 进**这次 run** 的 **Summary → Artifacts**，下载 **`app-universal-debug`**（zip，解压即 `app-universal-debug.apk`，已重签 v1+v2+v3）；
 4. 要核对证书就下同一次 run 的 `apk-signature-info`（`apksigner verify --print-certs` 的完整输出）；
