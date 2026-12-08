@@ -2542,6 +2542,8 @@
     <string name="settings_permission_overlay">Display over other apps</string>
     <string name="settings_permission_overlay_desc">Allow content above other apps (plugin overlays, phone-control bar)</string>
     <string name="overlay_approval_notification">Phone-control action pending confirmation</string>
+    <string name="overlay_service_running">Phone-control confirmation service running</string>
+    <string name="phone_control_disabled_reason">Phone control is off. Turn on the main switch in Settings → Phone control first.</string>
     <string name="perm_global_auto_confirm_title">Enable allow-all tools?</string>
     <string name="perm_global_auto_confirm_message">After enabling, AI tool calls (terminal, server, MCP, files, etc.) run directly without asking. Only catastrophic deletes and Shizuku host operations are still intercepted. Please proceed with caution.</string>
 

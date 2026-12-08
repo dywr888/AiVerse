@@ -2542,6 +2542,8 @@
     <string name="settings_permission_overlay">显示在其他应用上层</string>
     <string name="settings_permission_overlay_desc">允许在其他应用上方显示内容（插件悬浮窗、手机控制悬浮条需要）</string>
     <string name="overlay_approval_notification">手机控制操作待确认</string>
+    <string name="overlay_service_running">手机控制确认服务运行中</string>
+    <string name="phone_control_disabled_reason">手机控制未开启：请先在「设置 → 手机控制」打开总开关</string>
     <string name="perm_global_auto_confirm_title">确认一键允许所有工具？</string>
     <string name="perm_global_auto_confirm_message">开启后，AI 调用工具（终端、服务器、MCP、文件等）不再逐次向你确认，直接执行。仅灾难性删除与 Shizuku 宿主系统操作仍会拦截。请谨慎操作。</string>
 
