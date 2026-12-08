@@ -1,19 +1,23 @@
 name: PR 检查
 
-# 合入前的手动门禁：快检查（迁移/插件/镜像脚本）→ universal debug 编译冒烟 → 单元测试 → 重签 debug 包。
-# 手动触发后跑在可信上下文，四个 job 全部能拿到仓库 Secrets，因此签名不必再拆到第二个 workflow。
+# 合入前的门禁：快检查（迁移/插件/镜像脚本）→ universal debug 编译冒烟 → 单元测试 → 重签 debug 包。
+# 提 PR / 推新提交会自动跑；也能在 Actions 页手动触发指定分支重跑。
+# 本仓库分支的 run 能拿到仓库 Secrets，签名因此直接放在同一 workflow 的 sign job；fork PR 自动跳过签名。
 # 打 v* tag 的发版构建走 android-release.yml，不在这里。
 #
 # 结构：build（编译 + 出包）/ unit-test（单元测试）/ sign（用正式版密钥重签）三个 job，
 # sign 依赖 build，unit-test 与 build 并行；gate 汇总三者结果，全绿才放行。
 on:
-  # 只手动触发：在 Actions 页选“PR 检查”→“Run workflow”，指定要验证的分支。
-  # 不再跟随 PR 自动跑（PR 多了会把 CI 额度烧光，且 fork PR 拿不齐 Secrets）。
+  # 跟随 PR 自动跑：新建、推新提交、重开都会触发。
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  # 也支持在 Actions 页选“PR 检查”→“Run workflow”手动重跑指定分支。
   workflow_dispatch:
 
 # 同一分支重复触发时取消旧 run，省 CI 额度。
 concurrency:
-  group: pr-check-${{ github.ref }}
+  group: pr-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -179,6 +183,8 @@ jobs:
   sign:
     name: Sign universal debug
     needs: build
+    # fork PR 拿不到仓库 Secrets，签名必失败，直接跳过；gate 把 skipped 当通过。
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
