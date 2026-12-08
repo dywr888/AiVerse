@@ -474,9 +474,9 @@ private fun InstalledPluginsPage(
                 end = Spacing.md,
                 top = t.xs,
                 bottom = if (selection.isActive) selectionListBottomContentPadding(true) else t.pluginTabBarReserve
-            )
-            // 不设 spacedBy：LazyGroupItem 只在首尾行做圆角，行间必须无缝拼成一张卡；
-            // 组与组之间、卡片之外的间距由下面各项自己 padding 控制。
+            ),
+            // 每行是独立的四角圆角卡片，行距统一由 spacedBy 提供；组与组之间的间距由各项自己 padding 控制。
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             // 一键更新全部：仅当存在可升级插件时显示；更新中禁用防重复点击。
             if (updates.isNotEmpty()) {
