@@ -106,8 +106,9 @@ fun PluginPageShell(
         else -> Modifier.heightIn(max = screenHeight * maxRatio)
     }
     // WebView 是原生 View，不参与 Compose 的嵌套滚动：内容区的纵向拖拽会被抽屉自身的
-    // 拖拽手势吃掉，页面自己滚不动（#530）。因此这里关掉抽屉手势，竖直滑动全部交给 WebView；
-    // 关闭与展开只走点手柄、点遮罩、返回键与页面 aicode.ui.close()。
+    // 拖拽手势吃掉，页面自己滚不动（#530）。因此这里关掉抽屉手势，竖直滑动全部交给 WebView。
+    // 关闭只走点遮罩、返回键与页面 aicode.ui.close()；默认拖拽手柄（BottomSheetDefaults.DragHandle）
+    // 只负责视觉提示，既不响应拖动也不响应点击，不能当作关闭入口，也不要在这里写「点手柄关闭」。
     // 手势关掉后无法再拖开半展开状态，所以跳过半展开，直接按清单高度展开。
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     AdaptiveModalBottomSheet(
