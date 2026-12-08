@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import net.schmizz.sshj.connection.channel.direct.Session
+import net.schmizz.sshj.connection.channel.direct.Session.Command
 import java.io.InputStreamReader
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -37,7 +37,7 @@ import javax.inject.Inject
  * 关闭动作切到独立 IO 协程，避免 sshj 的 close 等读管道、反过来占住发起取消的线程。
  */
 @OptIn(InternalCoroutinesApi::class)
-internal fun Job.terminateSessionOnCancellation(session: Session, tag: String, command: String) =
+internal fun Job.terminateSessionOnCancellation(session: Command, tag: String, command: String) =
     invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
         if (cause is CancellationException && session.isOpen) {
             FileLogger.i(tag, "命令被取消，关闭 session: $command")
